@@ -1,0 +1,143 @@
+using System.Globalization;
+using System.IO;
+using System.Windows.Media;
+using Obsidian.Desktop.Core;
+using Obsidian.Desktop.Windows;
+
+namespace Obsidian.Desktop.Presentation;
+
+internal sealed class Applications(DesktopSession session)
+{
+    private Task? discovery;
+    private RunningWindow? lastActive;
+    private nint lastObservedForeground;
+
+    internal IReadOnlyList<InstalledApp> Catalog { get; private set; } = [];
+    internal string? DiscoveryError { get; private set; }
+    internal bool IsLoading { get; private set; }
+    internal bool HasLoaded { get; private set; }
+    internal event Action? CatalogChanged;
+
+    internal Task RefreshAsync() => discovery is { IsCompleted: false } ? discovery : discovery = LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            Catalog = await AppCatalog.DiscoverAsync();
+            DiscoveryError = Catalog.Count == 0 ? "Windows did not return any installed apps." : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
+        {
+            DiscoveryError = "The Windows app list could not be loaded. Try refreshing it.";
+        }
+        finally
+        {
+            IsLoading = false;
+            HasLoaded = true;
+            CatalogChanged?.Invoke();
+        }
+    }
+
+    internal bool IsPinned(string id) => session.IsPinned(id);
+
+    internal string? TogglePin(string id, string name) => session.TogglePin(new PinnedApp(id, name)) ? null : session.Notice;
+
+    internal void ObserveForeground(nint ownWindow)
+    {
+        nint foreground = RunningWindows.Foreground;
+        if (foreground != 0 && foreground != ownWindow && lastObservedForeground != foreground)
+        {
+            lastObservedForeground = foreground;
+            lastActive = RunningWindows.List().FirstOrDefault(window => window.Handle == foreground) ?? lastActive;
+        }
+    }
+
+    internal IReadOnlyList<DockEntry> GetDockEntries()
+    {
+        var windows = RunningWindows.List();
+        nint activeHandle = RunningWindows.Foreground;
+        var foreground = windows.FirstOrDefault(window => window.Handle == activeHandle);
+        lastActive = foreground ?? lastActive;
+
+        var appsById = Catalog.ToDictionary(app => app.Id, StringComparer.OrdinalIgnoreCase);
+        var appsByIdentity = Catalog.Where(app => app.AppUserModelId is not null)
+            .ToLookup(app => app.AppUserModelId!, StringComparer.OrdinalIgnoreCase);
+        var appsByPath = Catalog.Where(app => app.ExecutablePath is not null)
+            .ToLookup(app => app.ExecutablePath!, StringComparer.OrdinalIgnoreCase);
+
+        var groups = windows.GroupBy(window =>
+        {
+            var app = appsByIdentity[window.AppUserModelId ?? string.Empty].FirstOrDefault();
+            if (app is null)
+            {
+                var matches = appsByPath[window.Executable ?? string.Empty];
+                app = matches.FirstOrDefault(candidate => session.IsPinned(candidate.Id)) ?? matches.FirstOrDefault();
+            }
+
+            return app?.Id ?? GetUnlistedWindowId(window);
+        }, StringComparer.OrdinalIgnoreCase).ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.OrdinalIgnoreCase);
+
+        var entries = new List<DockEntry>();
+        foreach (var pin in session.Pins)
+        {
+            if (string.IsNullOrWhiteSpace(pin.Id) || entries.Any(entry => string.Equals(entry.Id, pin.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            groups.Remove(pin.Id, out var running);
+            entries.Add(new DockEntry(pin.Id, pin.Name, appsById.GetValueOrDefault(pin.Id), true, running ?? [], foreground, lastActive, HasLoaded));
+        }
+
+        foreach (var (id, running) in groups)
+        {
+            var app = appsById.GetValueOrDefault(id);
+            string? executable = running[0].Executable;
+            string name = app?.Name ?? (executable is null || id.StartsWith("window:", StringComparison.Ordinal)
+                ? running[0].Title : Path.GetFileNameWithoutExtension(executable));
+            entries.Add(new DockEntry(id, name, app, false, running, foreground, lastActive, HasLoaded));
+        }
+
+        return entries;
+    }
+
+    private static string GetUnlistedWindowId(RunningWindow window)
+    {
+        if (window.AppUserModelId is { } id) return "app:" + id;
+        if (window.Executable is { } path && !Path.GetFileName(path).Equals("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            return "process:" + path;
+        }
+
+        return $"window:{window.Handle}";
+    }
+}
+
+internal sealed class DockEntry(string id, string name, InstalledApp? app, bool pinned, RunningWindow[] windows,
+    RunningWindow? foreground, RunningWindow? lastActive, bool catalogLoaded)
+{
+    public string Id { get; } = id;
+    public string Name { get; } = name;
+    public string Initial => StringInfo.GetNextTextElement(Name);
+    public bool Pinned { get; } = pinned;
+    public string Description => $"{Name}, {State}";
+    public bool Highlighted { get; } = windows.Any(window => SameWindow(window, foreground ?? lastActive));
+    public string State { get; } = windows.Length switch
+    {
+        0 => app is not null ? "Pinned" : catalogLoaded ? "Unavailable" : "Loading",
+        1 when SameWindow(windows[0], foreground) => "Active",
+        1 when windows[0].Minimized => "Minimized",
+        1 when SameWindow(windows[0], lastActive) => "Last active",
+        1 => "Running",
+        _ when windows.All(window => window.Minimized) => $"{windows.Length} minimized",
+        _ => $"{windows.Length} windows"
+    };
+
+    public InstalledApp? App { get; } = app;
+    internal IReadOnlyList<RunningWindow> Windows { get; } = windows;
+
+    private static bool SameWindow(RunningWindow candidate, RunningWindow? expected) => expected is not null &&
+        candidate.Handle == expected.Handle && candidate.ProcessId == expected.ProcessId && candidate.ThreadId == expected.ThreadId;
+}

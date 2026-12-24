@@ -51,6 +51,7 @@ internal sealed class DesktopSession : INotifyPropertyChanged
 
     internal DesktopSettings Settings { get; private set; }
     internal DesktopMode Mode => forceWindowed ? DesktopMode.Windowed : Settings.Mode;
+    internal IReadOnlyList<PinnedApp> Pins => Settings.PinnedApps ?? [];
     internal string? Notice { get; private set; }
     public ImageSource? Wallpaper { get; private set; }
 
@@ -60,6 +61,17 @@ internal sealed class DesktopSession : INotifyPropertyChanged
     internal void SetMode(DesktopMode mode) => Save(Settings with { Mode = mode }, Wallpaper, setMode: true);
 
     internal void SetAccent(AccentPreset preset) => Save(Settings with { Accent = preset }, Wallpaper);
+
+    internal bool TogglePin(PinnedApp app)
+    {
+        bool pinned = IsPinned(app.Id);
+        PinnedApp[] next = pinned
+            ? Pins.Where(pin => !string.Equals(pin.Id, app.Id, StringComparison.OrdinalIgnoreCase)).ToArray()
+            : [.. Pins, app];
+        return Save(Settings with { PinnedApps = next }, Wallpaper);
+    }
+
+    internal bool IsPinned(string id) => Pins.Any(pin => string.Equals(pin.Id, id, StringComparison.OrdinalIgnoreCase));
 
     internal void SetWallpaper(string? path)
     {
@@ -74,7 +86,7 @@ internal sealed class DesktopSession : INotifyPropertyChanged
         Save(Settings with { WallpaperPath = path }, image);
     }
 
-    private void Save(DesktopSettings next, ImageSource? image, bool setMode = false)
+    private bool Save(DesktopSettings next, ImageSource? image, bool setMode = false)
     {
         try
         {
@@ -85,9 +97,9 @@ internal sealed class DesktopSession : INotifyPropertyChanged
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            Notice = "OBSIDIAN could not save the appearance settings.";
+            Notice = "OBSIDIAN could not save your settings.";
             Changed?.Invoke();
-            return;
+            return false;
         }
 
         bool accentChanged = Settings.Accent != next.Accent;
@@ -110,6 +122,7 @@ internal sealed class DesktopSession : INotifyPropertyChanged
         }
 
         Changed?.Invoke();
+        return true;
     }
 
     private void ApplyAccent()

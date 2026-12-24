@@ -13,7 +13,9 @@ public partial class ShellWindow : Window
 {
     private const double PanelHeight = 48;
     private readonly DesktopSession session;
+    private readonly Applications apps;
     private readonly DispatcherTimer clockTimer = new(DispatcherPriority.Background);
+    private readonly DispatcherTimer dockTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private ShellPlatform? platform;
     private BackdropWindow? backdrop;
     private AppearanceWindow? appearance;
@@ -27,7 +29,9 @@ public partial class ShellWindow : Window
     internal ShellWindow(DesktopSession session)
     {
         this.session = session;
+        apps = new Applications(session);
         InitializeComponent();
+        Dock.Initialize(apps);
         DataContext = session;
         if (session.Mode == DesktopMode.Windowed)
         {
@@ -63,7 +67,9 @@ public partial class ShellWindow : Window
 
         closing = true;
         clockTimer.Stop();
+        dockTimer.Stop();
         session.Changed -= OnSettingsChanged;
+        apps.CatalogChanged -= Dock.Refresh;
         Application.Current.Activated -= OnApplicationActivated;
         Application.Current.Deactivated -= OnApplicationDeactivated;
         platform?.Dispose();
@@ -79,12 +85,20 @@ public partial class ShellWindow : Window
 
         loaded = true;
         session.Changed += OnSettingsChanged;
+        apps.CatalogChanged += Dock.Refresh;
         Application.Current.Activated += OnApplicationActivated;
         Application.Current.Deactivated += OnApplicationDeactivated;
         clockTimer.Tick += (_, _) => UpdateClock();
         UpdateClock();
         clockTimer.Start();
         ApplyLayout();
+        dockTimer.Tick += (_, _) =>
+        {
+            if (Dock.IsVisible) Dock.Refresh();
+            else apps.ObserveForeground(new WindowInteropHelper(this).Handle);
+        };
+        dockTimer.Start();
+        _ = apps.RefreshAsync();
     }
 
     private void UpdateClock()
@@ -108,6 +122,8 @@ public partial class ShellWindow : Window
         {
             ApplyLayout();
         }
+
+        Dock.Refresh();
     }
 
     private void OnApplicationActivated(object? sender, EventArgs e) => SetDesktopVisible(true);
@@ -194,6 +210,7 @@ public partial class ShellWindow : Window
         DesktopButton.Visibility = mode == DesktopMode.Windowed || placementFailed ? Visibility.Collapsed : Visibility.Visible;
         DesktopButton.Content = desktopVisible ? "_Hide desktop" : "_Show desktop";
         appearance?.UpdateSessionStatus(placementFailed, platform?.ShortcutAvailable == true);
+        Dock.Refresh();
     }
 
     private void ConfigureWindowed()
@@ -203,7 +220,7 @@ public partial class ShellWindow : Window
         WindowState = WindowState.Normal;
         WallpaperView.Visibility = Visibility.Visible;
         var work = SystemParameters.WorkArea;
-        MinWidth = Math.Min(560, work.Width);
+        MinWidth = Math.Min(640, work.Width);
         MinHeight = Math.Min(300, work.Height);
         Width = Math.Min(920, work.Width);
         Height = Math.Min(565, work.Height);
@@ -233,4 +250,31 @@ public partial class ShellWindow : Window
     }
 
     private void ExitDesktop(object sender, RoutedEventArgs e) => Close();
+
+    private void OpenApps(object sender, RoutedEventArgs e)
+    {
+        SetDesktopVisible(true);
+        if (LauncherHost.Content is not null)
+        {
+            CloseApps();
+            return;
+        }
+
+        var launcher = new AppLauncher(apps);
+        launcher.Finished += () =>
+        {
+            CloseApps();
+            if (launcher.RequestedApp is { } app) Dock.Report(AppCatalog.Launch(app));
+            else if (launcher.RequestedFile is { } file) Dock.Report(AppCatalog.OpenFile(file));
+        };
+        LauncherLayer.Visibility = Visibility.Visible;
+        LauncherHost.Content = launcher;
+    }
+
+    private void CloseApps()
+    {
+        LauncherHost.Content = null;
+        LauncherLayer.Visibility = Visibility.Collapsed;
+        AppsButton.Focus();
+    }
 }

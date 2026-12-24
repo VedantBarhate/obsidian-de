@@ -22,4 +22,7 @@ internal enum AccentPreset
 internal sealed record DesktopSettings(
     DesktopMode Mode = DesktopMode.WorkArea,
     AccentPreset Accent = AccentPreset.Violet,
-    string? WallpaperPath = null);
+    string? WallpaperPath = null,
+    PinnedApp[]? PinnedApps = null);
+
+internal sealed record PinnedApp(string Id, string Name);

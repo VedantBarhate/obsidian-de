@@ -1,0 +1,50 @@
+<UserControl x:Class="Obsidian.Desktop.Presentation.AppLauncher"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        MaxWidth="560" MaxHeight="560" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+        AutomationProperties.Name="OBSIDIAN Apps"
+        Background="{StaticResource BackgroundBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="Segoe UI" FontSize="13" Loaded="OnLoaded" PreviewKeyDown="OnKeyDown">
+    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Padding="20">
+        <DockPanel KeyboardNavigation.TabNavigation="Cycle">
+            <StackPanel DockPanel.Dock="Top">
+                <DockPanel Margin="0,0,0,14">
+                    <Button DockPanel.Dock="Right" Content="_Close" Click="CloseLauncher" />
+                    <TextBlock Text="Apps" FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <Label x:Name="SearchLabel" Content="_Search installed apps" Target="{Binding ElementName=SearchBox}"
+                       Foreground="{StaticResource MutedTextBrush}" Padding="0,0,0,5" />
+                <TextBox x:Name="SearchBox" Height="36" Padding="10,6" TextChanged="OnSearchChanged"
+                         VerticalContentAlignment="Center" Background="{StaticResource SurfaceBrush}"
+                         Foreground="{StaticResource TextBrush}" CaretBrush="{StaticResource TextBrush}"
+                         SelectionBrush="{DynamicResource AccentBrush}" BorderBrush="{StaticResource BorderBrush}"
+                         AutomationProperties.LabeledBy="{Binding ElementName=SearchLabel}" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                <TextBlock x:Name="Status" Margin="0,0,0,8" MinHeight="18" TextWrapping="Wrap"
+                           Foreground="{StaticResource MutedTextBrush}" AutomationProperties.LiveSetting="Polite" />
+                <DockPanel>
+                    <Button x:Name="LaunchButton" DockPanel.Dock="Right" Content="_Open app" Margin="8,0,0,0" Click="OpenSelected" />
+                    <Button x:Name="PinButton" DockPanel.Dock="Right" Content="_Pin to dock" Click="PinSelected" />
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Open _file…" Click="OpenFile" />
+                        <Button Content="_Refresh" Margin="8,0,0,0" Click="RefreshCatalog" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+            <ListBox x:Name="Results" Margin="0,10,0,0" Background="Transparent" BorderThickness="0"
+                     ItemContainerStyle="{StaticResource ChoiceItem}" SelectionChanged="OnSelectionChanged"
+                     MouseDoubleClick="OnAppDoubleClick" AutomationProperties.Name="Installed apps"
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="{Binding Icon}" Width="22" Height="22" Margin="0,0,10,0" />
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Border>
+</UserControl>

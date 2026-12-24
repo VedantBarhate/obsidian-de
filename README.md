@@ -4,7 +4,7 @@ OBSIDIAN is a native desktop environment in development for Windows 11 x64. It r
 
 ## Project status
 
-The [Stage 1 desktop foundation](src/Obsidian.Desktop/README.md) is runnable. It includes the backdrop, clock panel, appearance settings, and emergency exit. The launcher and dock are planned for Stage 2.
+The [desktop app](src/Obsidian.Desktop/README.md) includes the backdrop, clock panel, appearance settings, and emergency exit. Stage 2 adds a searchable **Apps** launcher and a dock for pinned and running apps.
 
 Build and run from PowerShell at the repository root with the .NET 9 SDK and Windows Desktop runtime installed.
 
