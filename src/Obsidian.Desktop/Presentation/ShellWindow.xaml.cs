@@ -1,0 +1,236 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Obsidian.Desktop.Core;
+using Obsidian.Desktop.Windows;
+
+namespace Obsidian.Desktop.Presentation;
+
+public partial class ShellWindow : Window
+{
+    private const double PanelHeight = 48;
+    private readonly DesktopSession session;
+    private readonly DispatcherTimer clockTimer = new(DispatcherPriority.Background);
+    private ShellPlatform? platform;
+    private BackdropWindow? backdrop;
+    private AppearanceWindow? appearance;
+    private DesktopMode? appliedMode;
+    private bool displayUpdateQueued;
+    private bool closing;
+    private bool loaded;
+    private bool placementFailed;
+    private bool desktopVisible = true;
+
+    internal ShellWindow(DesktopSession session)
+    {
+        this.session = session;
+        InitializeComponent();
+        DataContext = session;
+        if (session.Mode == DesktopMode.Windowed)
+        {
+            ConfigureWindowed();
+            appliedMode = DesktopMode.Windowed;
+        }
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        platform = new ShellPlatform(HwndSource.FromHwnd(new WindowInteropHelper(this).Handle));
+        platform.ExitRequested += OnEmergencyExit;
+        platform.DisplayChanged += QueueDesktopPlacement;
+    }
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        if (loaded && WindowState == WindowState.Normal)
+        {
+            QueueDesktopPlacement();
+        }
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel)
+        {
+            return;
+        }
+
+        closing = true;
+        clockTimer.Stop();
+        session.Changed -= OnSettingsChanged;
+        Application.Current.Activated -= OnApplicationActivated;
+        Application.Current.Deactivated -= OnApplicationDeactivated;
+        platform?.Dispose();
+        CloseBackdrop();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (loaded)
+        {
+            return;
+        }
+
+        loaded = true;
+        session.Changed += OnSettingsChanged;
+        Application.Current.Activated += OnApplicationActivated;
+        Application.Current.Deactivated += OnApplicationDeactivated;
+        clockTimer.Tick += (_, _) => UpdateClock();
+        UpdateClock();
+        clockTimer.Start();
+        ApplyLayout();
+    }
+
+    private void UpdateClock()
+    {
+        var now = DateTime.Now;
+        Clock.Text = $"{now.ToString("ddd, MMM d", CultureInfo.CurrentCulture)}  ·  {now.ToString("t", CultureInfo.CurrentCulture)}";
+        clockTimer.Interval = TimeSpan.FromMilliseconds(60_000 - now.Second * 1000 - now.Millisecond);
+    }
+
+    private void OnEmergencyExit() => Dispatcher.InvokeAsync(() =>
+    {
+        if (!closing)
+        {
+            Close();
+        }
+    });
+
+    private void OnSettingsChanged()
+    {
+        if (session.Mode != appliedMode)
+        {
+            ApplyLayout();
+        }
+    }
+
+    private void OnApplicationActivated(object? sender, EventArgs e) => SetDesktopVisible(true);
+
+    private void OnApplicationDeactivated(object? sender, EventArgs e) => SetDesktopVisible(false);
+
+    private void ToggleDesktop(object sender, RoutedEventArgs e) => SetDesktopVisible(!desktopVisible);
+
+    private void SetDesktopVisible(bool visible)
+    {
+        if (closing || desktopVisible == visible)
+        {
+            return;
+        }
+
+        desktopVisible = visible;
+        if (session.Mode != DesktopMode.Windowed && WindowState == WindowState.Normal)
+        {
+            ApplyLayout();
+        }
+    }
+
+    private void QueueDesktopPlacement()
+    {
+        if (!loaded || closing || displayUpdateQueued || session.Mode == DesktopMode.Windowed)
+        {
+            return;
+        }
+
+        displayUpdateQueued = true;
+        Dispatcher.InvokeAsync(() =>
+        {
+            displayUpdateQueued = false;
+            if (!closing && session.Mode != DesktopMode.Windowed && WindowState == WindowState.Normal)
+            {
+                ApplyLayout();
+            }
+        }, DispatcherPriority.Background);
+    }
+
+    private void ApplyLayout()
+    {
+        DesktopMode mode = session.Mode;
+        placementFailed = false;
+        if (mode == DesktopMode.Windowed)
+        {
+            CloseBackdrop();
+            if (appliedMode != mode)
+            {
+                ConfigureWindowed();
+            }
+        }
+        else
+        {
+            if (appliedMode != mode || backdrop is null)
+            {
+                WindowState = WindowState.Normal;
+                WindowStyle = WindowStyle.None;
+                ResizeMode = ResizeMode.NoResize;
+                MinWidth = 0;
+                MinHeight = 0;
+                Width = double.NaN;
+            }
+
+            if (backdrop is null)
+            {
+                backdrop = new BackdropWindow(session);
+                backdrop.Show();
+            }
+
+            WallpaperView.Visibility = desktopVisible ? Visibility.Visible : Visibility.Collapsed;
+            Height = desktopVisible ? double.NaN : PanelHeight;
+            int? height = desktopVisible ? null : (int)Math.Round(PanelHeight * VisualTreeHelper.GetDpi(this).DpiScaleY);
+            nint handle = new WindowInteropHelper(this).Handle;
+            if (!backdrop.Place(mode) || !ShellPlatform.PlaceShell(handle, mode, height))
+            {
+                placementFailed = true;
+                CloseBackdrop();
+                ConfigureWindowed();
+            }
+        }
+
+        appliedMode = mode;
+        DesktopButton.Visibility = mode == DesktopMode.Windowed || placementFailed ? Visibility.Collapsed : Visibility.Visible;
+        DesktopButton.Content = desktopVisible ? "_Hide desktop" : "_Show desktop";
+        appearance?.UpdateSessionStatus(placementFailed, platform?.ShortcutAvailable == true);
+    }
+
+    private void ConfigureWindowed()
+    {
+        WindowStyle = WindowStyle.SingleBorderWindow;
+        ResizeMode = ResizeMode.CanResize;
+        WindowState = WindowState.Normal;
+        WallpaperView.Visibility = Visibility.Visible;
+        var work = SystemParameters.WorkArea;
+        MinWidth = Math.Min(560, work.Width);
+        MinHeight = Math.Min(300, work.Height);
+        Width = Math.Min(920, work.Width);
+        Height = Math.Min(565, work.Height);
+        Left = work.Left + (work.Width - Width) / 2;
+        Top = work.Top + (work.Height - Height) / 2;
+    }
+
+    private void CloseBackdrop()
+    {
+        backdrop?.Close();
+        backdrop = null;
+    }
+
+    private void OpenAppearance(object sender, RoutedEventArgs e)
+    {
+        if (appearance is not null)
+        {
+            appearance.Activate();
+            return;
+        }
+
+        SetDesktopVisible(true);
+        appearance = new AppearanceWindow(session) { Owner = this };
+        appearance.UpdateSessionStatus(placementFailed, platform?.ShortcutAvailable == true);
+        appearance.Closed += (_, _) => appearance = null;
+        appearance.ShowDialog();
+    }
+
+    private void ExitDesktop(object sender, RoutedEventArgs e) => Close();
+}

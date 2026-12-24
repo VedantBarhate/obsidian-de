@@ -1,0 +1,50 @@
+<Window x:Class="Obsidian.Stage0.ControlWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="OBSIDIAN Stage 0" Width="590" Height="490" MinWidth="470" MinHeight="415"
+        WindowStartupLocation="CenterScreen" Loaded="OnLoaded">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top">
+            <WrapPanel>
+                <Button Click="LaunchNotepad">Open Notepad</Button>
+                <Button Click="LaunchExplorer">Open File Explorer</Button>
+                <Button Click="RefreshWindows">Refresh windows</Button>
+                <Button Click="ExitPrototype">Exit OBSIDIAN</Button>
+            </WrapPanel>
+            <CheckBox x:Name="FullscreenBackdrop" Margin="0,6,0,10"
+                      Content="Cover the full primary display"
+                      Checked="ChangeBackdrop" Unchecked="ChangeBackdrop" />
+            <TextBlock x:Name="BackdropStatus" Margin="0,0,0,4" TextWrapping="Wrap" />
+            <TextBlock x:Name="ShortcutStatus" Margin="0,0,0,12" TextWrapping="Wrap" />
+            <Label x:Name="WindowListLabel" Target="{Binding ElementName=RunningWindows}" Padding="0,0,0,4">_Windows</Label>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom">
+            <WrapPanel Margin="0,8,0,0">
+                <WrapPanel.Style>
+                    <Style TargetType="WrapPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ElementName=RunningWindows, Path=SelectedItem}" Value="{x:Null}">
+                                <Setter Property="IsEnabled" Value="False" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </WrapPanel.Style>
+                <Button Click="ActivateWindow">Activate</Button>
+                <Button Click="MoveWindow">Move</Button>
+                <Button Click="ResizeWindow">Resize</Button>
+                <Button Click="MinimizeWindow">Minimize</Button>
+                <Button Click="MaximizeWindow">Maximize</Button>
+                <Button Click="RestoreWindow">Restore</Button>
+            </WrapPanel>
+            <TextBlock x:Name="ActionStatus" MinHeight="38" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+        <ListBox x:Name="RunningWindows" DisplayMemberPath="Label"
+                 AutomationProperties.LabeledBy="{Binding ElementName=WindowListLabel}" />
+    </DockPanel>
+</Window>
