@@ -1,0 +1,26 @@
+# .NET build and test output
+[Bb]in/
+[Oo]bj/
+/artifacts/
+[Tt]est[Rr]esults/
+*.binlog
+
+# Local IDE state
+.vs/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Local settings and signing keys
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+
+# Windows Explorer metadata
+[Dd]esktop.ini
+Thumbs.db
+ehthumbs.db
