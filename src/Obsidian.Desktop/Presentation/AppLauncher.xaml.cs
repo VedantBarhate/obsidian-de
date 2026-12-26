@@ -11,13 +11,30 @@ public partial class AppLauncher : UserControl
     private readonly Applications apps;
     private bool ready;
 
-    internal AppLauncher(Applications apps)
+    internal AppLauncher(Applications apps, bool showGrid = false)
     {
         this.apps = apps;
         InitializeComponent();
-        Unloaded += (_, _) => apps.CatalogChanged -= UpdateResults;
+        IsGrid = showGrid;
+        if (showGrid)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch;
+            VerticalAlignment = VerticalAlignment.Stretch;
+            MaxWidth = 940;
+            CloseButton.Content = "_Back to Activities";
+            Results.ItemsPanel = (ItemsPanelTemplate)FindResource("AppGridPanel");
+            Results.ItemContainerStyle = (Style)FindResource("AppGridTile");
+            Results.ItemTemplate = (DataTemplate)FindResource("AppGridEntry");
+            Results.SetValue(ScrollViewer.CanContentScrollProperty, false);
+        }
+        Unloaded += (_, _) =>
+        {
+            ready = false;
+            apps.CatalogChanged -= UpdateResults;
+        };
     }
 
+    internal bool IsGrid { get; }
     internal InstalledApp? RequestedApp { get; private set; }
     internal string? RequestedFile { get; private set; }
     internal event Action? Finished;

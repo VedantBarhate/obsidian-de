@@ -11,6 +11,8 @@ internal sealed class Applications(DesktopSession session)
     private RunningWindow? lastActive;
     private IReadOnlyList<RunningWindow> windows = [];
     private RunningWindow? foreground;
+    private ILookup<string, InstalledApp> appsByIdentity = Array.Empty<InstalledApp>().ToLookup(app => app.Id);
+    private ILookup<string, InstalledApp> appsByPath = Array.Empty<InstalledApp>().ToLookup(app => app.Id);
 
     internal IReadOnlyList<InstalledApp> Catalog { get; private set; } = [];
     internal string? DiscoveryError { get; private set; }
@@ -26,6 +28,10 @@ internal sealed class Applications(DesktopSession session)
         try
         {
             Catalog = await AppCatalog.DiscoverAsync();
+            appsByIdentity = Catalog.Where(app => app.AppUserModelId is not null)
+                .ToLookup(app => app.AppUserModelId!, StringComparer.OrdinalIgnoreCase);
+            appsByPath = Catalog.Where(app => app.ExecutablePath is not null)
+                .ToLookup(app => app.ExecutablePath!, StringComparer.OrdinalIgnoreCase);
             DiscoveryError = Catalog.Count == 0 ? "Windows did not return any installed apps." : null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
@@ -52,25 +58,20 @@ internal sealed class Applications(DesktopSession session)
         lastActive = foreground ?? lastActive;
     }
 
+    internal InstalledApp? FindInstalledApp(RunningWindow window)
+    {
+        var app = appsByIdentity[window.AppUserModelId ?? string.Empty].FirstOrDefault();
+        if (app is not null) return app;
+
+        var matches = appsByPath[window.Executable ?? string.Empty];
+        return matches.FirstOrDefault(candidate => session.IsPinned(candidate.Id)) ?? matches.FirstOrDefault();
+    }
+
     internal IReadOnlyList<DockEntry> GetDockEntries(IReadOnlyList<HostedDockApp> hostedApps)
     {
         var appsById = Catalog.ToDictionary(app => app.Id, StringComparer.OrdinalIgnoreCase);
-        var appsByIdentity = Catalog.Where(app => app.AppUserModelId is not null)
-            .ToLookup(app => app.AppUserModelId!, StringComparer.OrdinalIgnoreCase);
-        var appsByPath = Catalog.Where(app => app.ExecutablePath is not null)
-            .ToLookup(app => app.ExecutablePath!, StringComparer.OrdinalIgnoreCase);
-
-        var groups = windows.GroupBy(window =>
-        {
-            var app = appsByIdentity[window.AppUserModelId ?? string.Empty].FirstOrDefault();
-            if (app is null)
-            {
-                var matches = appsByPath[window.Executable ?? string.Empty];
-                app = matches.FirstOrDefault(candidate => session.IsPinned(candidate.Id)) ?? matches.FirstOrDefault();
-            }
-
-            return app?.Id ?? GetUnlistedWindowId(window);
-        }, StringComparer.OrdinalIgnoreCase).ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.OrdinalIgnoreCase);
+        var groups = windows.GroupBy(window => FindInstalledApp(window)?.Id ?? GetUnlistedWindowId(window), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.OrdinalIgnoreCase);
 
         var entries = new List<DockEntry>();
         foreach (var pin in session.Pins)
@@ -140,6 +141,5 @@ internal sealed class DockEntry(string id, string name, InstalledApp? app, bool 
     public InstalledApp? App { get; } = app;
     internal IReadOnlyList<RunningWindow> Windows { get; } = windows;
 
-    private static bool SameWindow(RunningWindow candidate, RunningWindow? expected) => expected is not null &&
-        candidate.Handle == expected.Handle && candidate.ProcessId == expected.ProcessId && candidate.ThreadId == expected.ThreadId;
+    private static bool SameWindow(RunningWindow candidate, RunningWindow? expected) => expected is not null && candidate.SameWindow(expected);
 }

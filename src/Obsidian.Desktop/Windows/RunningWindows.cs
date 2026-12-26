@@ -1,13 +1,15 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
+using Obsidian.WindowHosting;
 
 namespace Obsidian.Desktop.Windows;
 
 internal sealed record RunningWindow(nint Handle, uint ProcessId, uint ThreadId, string Title,
     string? Executable, string? AppUserModelId, bool Minimized, bool Maximized)
 {
-    internal bool SameWindow(RunningWindow other) => Handle == other.Handle && ProcessId == other.ProcessId && ThreadId == other.ThreadId;
+    internal WindowIdentity Identity => new(Handle, ProcessId, ThreadId);
+    internal bool SameWindow(RunningWindow other) => Identity == other.Identity;
 }
 
 internal static class RunningWindows

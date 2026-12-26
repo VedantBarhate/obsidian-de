@@ -11,17 +11,19 @@
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
             <Grid Margin="16,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Width="3" Height="14" CornerRadius="1" Margin="0,0,8,0" Background="{DynamicResource AccentBrush}" />
                     <TextBlock Text="OBSIDIAN" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button x:Name="ActivitiesButton" Content="Acti_vities" Margin="12,0,0,0" Click="OpenActivities" />
                     <Button x:Name="WindowsButton" Content="_Windows" Margin="12,0,0,0" Click="OpenWindows" />
                     <Button x:Name="RecoveryButton" Content="Recover_y" Margin="8,0,0,0" Visibility="Collapsed" Click="OpenRecovery" />
                 </StackPanel>
-                <TextBlock x:Name="Clock" Grid.Column="1" Margin="10,0" VerticalAlignment="Center" FontWeight="SemiBold" />
+                <TextBlock x:Name="Clock" Grid.Column="1" Margin="6,0" VerticalAlignment="Center" FontWeight="SemiBold"
+                           TextAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button x:Name="AppsButton" Content="_Apps" Margin="0,0,8,0" Click="OpenApps" />
                     <Button x:Name="DesktopButton" Content="_Desktop" Margin="0,0,8,0" Click="ToggleDesktop" />

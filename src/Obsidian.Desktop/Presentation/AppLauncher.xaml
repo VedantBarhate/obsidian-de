@@ -5,11 +5,39 @@
         AutomationProperties.Name="OBSIDIAN Apps"
         Background="{StaticResource BackgroundBrush}" Foreground="{StaticResource TextBrush}"
         FontFamily="Segoe UI" FontSize="13" Loaded="OnLoaded" PreviewKeyDown="OnKeyDown">
+    <UserControl.Resources>
+        <ItemsPanelTemplate x:Key="AppGridPanel"><WrapPanel /></ItemsPanelTemplate>
+        <Style x:Key="AppGridTile" TargetType="ListBoxItem" BasedOn="{StaticResource ChoiceItem}">
+            <Setter Property="Width" Value="134" />
+            <Setter Property="MinHeight" Value="82" />
+            <Setter Property="Padding" Value="7" />
+        </Style>
+        <DataTemplate x:Key="AppGridEntry">
+            <StackPanel VerticalAlignment="Center">
+                <Grid Height="32" Margin="0,0,0,5">
+                    <Image Source="{Binding Icon}" Width="32" Height="32" />
+                    <TextBlock Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="19">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" TextAlignment="Center" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
     <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Padding="20">
         <DockPanel KeyboardNavigation.TabNavigation="Cycle">
             <StackPanel DockPanel.Dock="Top">
                 <DockPanel Margin="0,0,0,14">
-                    <Button DockPanel.Dock="Right" Content="_Close" Click="CloseLauncher" />
+                    <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="_Close" Click="CloseLauncher" />
                     <TextBlock Text="Apps" FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </DockPanel>
                 <Label x:Name="SearchLabel" Content="_Search installed apps" Target="{Binding ElementName=SearchBox}"
@@ -35,6 +63,7 @@
             <ListBox x:Name="Results" Margin="0,10,0,0" Background="Transparent" BorderThickness="0"
                      ItemContainerStyle="{StaticResource ChoiceItem}" SelectionChanged="OnSelectionChanged"
                      MouseDoubleClick="OnAppDoubleClick" AutomationProperties.Name="Installed apps"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                 <ListBox.ItemTemplate>
                     <DataTemplate>

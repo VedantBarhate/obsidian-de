@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
@@ -19,6 +20,7 @@ internal sealed class InstalledApp(string id, string name, string target, AppLau
 
     public string Id { get; } = id;
     public string Name { get; } = name;
+    public string Initial => StringInfo.GetNextTextElement(Name);
     internal string Target { get; } = target;
     internal AppLaunchKind Kind { get; } = kind;
     internal string? ExecutablePath { get; } = Executable;

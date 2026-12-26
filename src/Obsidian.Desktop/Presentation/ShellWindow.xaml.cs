@@ -19,6 +19,7 @@ public partial class ShellWindow : Window
     private readonly DesktopSession session;
     private readonly WorkspaceRecovery recovery;
     private readonly Applications apps;
+    private readonly WindowGroups windowGroups = new();
     private readonly DispatcherTimer clockTimer = new(DispatcherPriority.Background);
     private readonly DispatcherTimer workspaceTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private WindowTracker? windowTracker;
@@ -54,7 +55,9 @@ public partial class ShellWindow : Window
         base.OnSourceInitialized(e);
         platform = new ShellPlatform(HwndSource.FromHwnd(new WindowInteropHelper(this).Handle));
         platform.ExitRequested += OnEmergencyExit;
+        platform.ActivitiesRequested += OnActivitiesShortcut;
         platform.DisplayChanged += QueueDesktopPlacement;
+        if (platform.ActivitiesShortcutAvailable) ActivitiesButton.ToolTip = "Activities (Ctrl+Alt+Space)";
     }
 
     protected override void OnStateChanged(EventArgs e)
@@ -83,6 +86,7 @@ public partial class ShellWindow : Window
         }
 
         closing = true;
+        CloseOverlay();
         clockTimer.Stop();
         workspaceTimer.Stop();
         session.Changed -= OnSettingsChanged;
@@ -137,6 +141,13 @@ public partial class ShellWindow : Window
         {
             Close();
         }
+    });
+
+    private void OnActivitiesShortcut() => Dispatcher.InvokeAsync(() =>
+    {
+        if (closing || appearance is not null || !Workspace.CanHideSelected()) return;
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        if (Activate()) ToggleActivities();
     });
 
     private void OnSettingsChanged()
@@ -304,14 +315,45 @@ public partial class ShellWindow : Window
             return;
         }
 
-        var launcher = new AppLauncher(apps);
+        ShowAppLauncher();
+    }
+
+    private void ShowAppLauncher(ActivitiesOverview? overview = null)
+    {
+        var launcher = new AppLauncher(apps, showGrid: overview is not null);
         launcher.Finished += () =>
         {
+            if (overview is not null && launcher.RequestedApp is null && launcher.RequestedFile is null)
+            {
+                overview.SetWindows(windowTracker?.Windows ?? [], Workspace.DockApps);
+                ShowOverlay(overview);
+                return;
+            }
+
             CloseOverlay();
             if (launcher.RequestedApp is { } app) OpenInstalledApp(app);
             else if (launcher.RequestedFile is { } file) Dock.Report(AppCatalog.OpenFile(file));
         };
         ShowOverlay(launcher);
+    }
+
+    private void OpenActivities(object sender, RoutedEventArgs e) => ToggleActivities();
+
+    private void ToggleActivities()
+    {
+        if (LauncherHost.Content is ActivitiesOverview { IsVisible: true })
+        {
+            CloseOverlay();
+            return;
+        }
+
+        SetDesktopVisible(true);
+        var overview = new ActivitiesOverview(apps, windowGroups, Workspace.TrySelectTab);
+        overview.Finished += CloseOverlay;
+        overview.ShowApps += () => ShowAppLauncher(overview);
+        overview.ManageWindow += ShowWindowManager;
+        overview.SetWindows(windowTracker?.Windows ?? [], Workspace.DockApps);
+        ShowOverlay(overview);
     }
 
     private void OpenWindows(object sender, RoutedEventArgs e)
@@ -383,8 +425,11 @@ public partial class ShellWindow : Window
     private void OnWindowsChanged()
     {
         if (closing || windowTracker is null) return;
+        var tabs = Workspace.DockApps;
         apps.UpdateWindows(windowTracker.Windows);
+        windowGroups.RemoveClosedWindows(tabs);
         if (LauncherHost.Content is WindowManager manager) manager.SetWindows(windowTracker.Windows);
+        if (LauncherHost.Content is ActivitiesOverview overview) overview.SetWindows(windowTracker.Windows, tabs);
         Dock.Refresh();
     }
 
@@ -401,12 +446,16 @@ public partial class ShellWindow : Window
 
     private void CloseOverlay()
     {
-        bool windowManager = LauncherHost.Content is WindowManager;
+        var returnFocus = LauncherHost.Content switch
+        {
+            WindowManager => WindowsButton,
+            ActivitiesOverview or AppLauncher { IsGrid: true } => ActivitiesButton,
+            _ => AppsButton
+        };
         LauncherHost.Content = null;
         LauncherLayer.Visibility = Visibility.Collapsed;
         WorkspaceLayer.Visibility = Visibility.Visible;
-        if (windowManager) WindowsButton.Focus();
-        else AppsButton.Focus();
+        if (!closing) returnFocus.Focus();
     }
 
     internal void OpenInstalledApp(InstalledApp app)

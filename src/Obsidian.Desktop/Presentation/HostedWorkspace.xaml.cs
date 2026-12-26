@@ -8,12 +8,13 @@ using Obsidian.WindowHosting;
 
 namespace Obsidian.Desktop.Presentation;
 
-internal sealed record HostedDockApp(InstalledApp App, bool Selected, bool Attached);
+internal sealed record HostedDockApp(InstalledApp App, bool Selected, bool Attached, long TabId);
 
 public partial class HostedWorkspace : UserControl
 {
-    private sealed class WorkspaceTab(InstalledApp app, EmbeddableApp kind, NativeAppHost host)
+    private sealed class WorkspaceTab(long id, InstalledApp app, EmbeddableApp kind, NativeAppHost host)
     {
+        internal long Id { get; } = id;
         internal InstalledApp App { get; } = app;
         internal EmbeddableApp Kind { get; } = kind;
         internal NativeAppHost Host { get; } = host;
@@ -25,6 +26,7 @@ public partial class HostedWorkspace : UserControl
     }
 
     private readonly List<WorkspaceTab> tabs = [];
+    private long lastTabId;
     private WorkspaceTab? selected;
     private WorkspaceRecovery? recovery;
     internal event Action? Changed;
@@ -35,7 +37,14 @@ public partial class HostedWorkspace : UserControl
     }
 
     internal IReadOnlyList<HostedDockApp> DockApps => tabs.Select(tab =>
-        new HostedDockApp(tab.App, tab == selected, tab.Host.IsAttached)).ToArray();
+        new HostedDockApp(tab.App, tab == selected, tab.Host.IsAttached, tab.Id)).ToArray();
+
+    internal bool TrySelectTab(long id)
+    {
+        if (tabs.Find(tab => tab.Id == id) is not { } tab || (tab != selected && !CanHideSelected())) return false;
+        SelectTab(tab);
+        return true;
+    }
 
     internal void InitializeRecovery(WorkspaceRecovery store) => recovery = store;
 
@@ -52,7 +61,7 @@ public partial class HostedWorkspace : UserControl
 
         var host = new NativeAppHost { Focusable = true, Visibility = Visibility.Hidden };
         System.Windows.Automation.AutomationProperties.SetName(host, app.Name + " embedded content");
-        var tab = new WorkspaceTab(app, kind, host);
+        var tab = new WorkspaceTab(++lastTabId, app, kind, host);
         host.ResizeError += message => SetNotice(tab, $"{app.Name} could not resize. {message}");
         tabs.Add(tab);
         HostSurface.Children.Add(host);

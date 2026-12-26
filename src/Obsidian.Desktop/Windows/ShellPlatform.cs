@@ -7,11 +7,13 @@ namespace Obsidian.Desktop.Windows;
 internal sealed class ShellPlatform : IDisposable
 {
     private const int ExitHotKey = 1;
+    private const int ActivitiesHotKey = 2;
     private const uint Alt = 0x0001;
     private const uint Control = 0x0002;
     private const uint Shift = 0x0004;
     private const uint NoRepeat = 0x4000;
     private const uint F11 = 0x7A;
+    private const uint Space = 0x20;
     private const int HotKeyMessage = 0x0312;
     private const int DisplayChangeMessage = 0x007E;
     private const int DpiChangeMessage = 0x02E0;
@@ -38,10 +40,13 @@ internal sealed class ShellPlatform : IDisposable
         int enableDarkFrame = 1;
         DwmSetWindowAttribute(source.Handle, ImmersiveDarkFrame, in enableDarkFrame, sizeof(int));
         ShortcutAvailable = RegisterHotKey(source.Handle, ExitHotKey, Alt | Control | Shift | NoRepeat, F11);
+        ActivitiesShortcutAvailable = RegisterHotKey(source.Handle, ActivitiesHotKey, Alt | Control | NoRepeat, Space);
     }
 
     internal bool ShortcutAvailable { get; }
+    internal bool ActivitiesShortcutAvailable { get; }
     internal event Action? ExitRequested;
+    internal event Action? ActivitiesRequested;
     internal event Action? DisplayChanged;
 
     internal static void ConfigureBackdrop(nint handle)
@@ -119,6 +124,11 @@ internal sealed class ShellPlatform : IDisposable
             handled = true;
             ExitRequested?.Invoke();
         }
+        else if (message == HotKeyMessage && wParam == ActivitiesHotKey)
+        {
+            handled = true;
+            ActivitiesRequested?.Invoke();
+        }
         else if (message is DisplayChangeMessage or DpiChangeMessage ||
             (message == SettingsChangeMessage && wParam == SetWorkArea))
         {
@@ -140,6 +150,7 @@ internal sealed class ShellPlatform : IDisposable
         {
             UnregisterHotKey(source.Handle, ExitHotKey);
         }
+        if (ActivitiesShortcutAvailable) UnregisterHotKey(source.Handle, ActivitiesHotKey);
 
         source.RemoveHook(HandleMessage);
     }

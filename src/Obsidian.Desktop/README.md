@@ -24,6 +24,12 @@ dotnet build .\src\Obsidian.Desktop\Obsidian.Desktop.csproj -c Release
 
 The dock appears on the OBSIDIAN desktop surface. Running windows are grouped by app identity or executable where Windows supplies that metadata. Apps hosted by a shared system process may appear as individual windows. Windows events keep the dock and **Windows** panel current as apps open, close, or change state. [Win32 event hooks](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwineventhook)
 
+## Use Activities
+
+- Select **Activities** on the top panel or press **Ctrl+Alt+Space** when the shortcut is available. Type a window title or app name, use the arrow keys to select a result, and press **Enter** to switch. **Escape** closes the overview. **Window controls** opens the controls for the selected standalone window.
+- The selected window gets a live preview when Windows can supply one. Minimized windows and hosted tabs stay selectable by title and icon. **App grid** opens the searchable installed-app grid with the same launch and pin actions as **Apps**. Press **Escape** from the grid to return to your Activities search. [Windows DWM thumbnails](https://learn.microsoft.com/en-us/windows/win32/dwm/thumbnail-ovw)
+- Open **All windows** and choose **New group**. Use **Assign to group** on a selected window, then choose the group in the filter to see its assigned windows. The same filter menu lets you rename or delete the current group. Groups and assignments last for the current OBSIDIAN session. Switching groups filters the overview and leaves native windows on their Windows desktops. [Windows virtual desktop API](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nn-shobjidl_core-ivirtualdesktopmanager)
+
 ## Manage windows
 
 - Open **Windows** from the top panel or choose **Window controls** from a running app’s dock menu. Select a window to switch to it, minimize, maximize, restore, or close it. **Close window** lets the app show its own save or confirmation prompt. [Windows close requests](https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-close)
@@ -47,10 +53,14 @@ For a temporary windowed launch, exit the running session and use the command be
 ## Project structure
 
 - `Core` holds settings and the workspace recovery record. Updates replace each file after the new content has been written.
-- `Windows` handles window tracking and controls, desktop placement, display change notifications, and the exit shortcut.
+- `Windows` handles native window controls and previews, desktop placement, display changes, and global shortcuts.
 - `Presentation` contains the WPF windows, wallpaper loading, and shared theme resources. The feasibility prototype remains under `prototype/Obsidian.Stage0`.
 
 ## Verification
+
+### Stage 4
+
+On Windows 11, tested the global shortcut, title search, arrow-key selection, Enter to switch, and Escape to dismiss. Confirmed a live DWM preview using a disposable window with a distinct colour. A minimized window stayed selectable and restored on switch, and closing a window removed it from Activities. Verified the app grid, returning to the same search, and switching to a hosted File Explorer tab. Tested creating, assigning, switching, renaming, and deleting groups with two native windows. Both windows retained their original Windows desktop IDs. The Release build passed with zero warnings or errors.
 
 ### Stage 3
 
