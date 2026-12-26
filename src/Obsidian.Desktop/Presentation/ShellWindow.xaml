@@ -17,7 +17,9 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Width="3" Height="14" CornerRadius="1" Margin="0,0,8,0" Background="{DynamicResource AccentBrush}" />
-                    <TextBlock Text="OBSIDIAN" FontWeight="SemiBold" />
+                    <TextBlock Text="OBSIDIAN" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button x:Name="WindowsButton" Content="_Windows" Margin="12,0,0,0" Click="OpenWindows" />
+                    <Button x:Name="RecoveryButton" Content="Recover_y" Margin="8,0,0,0" Visibility="Collapsed" Click="OpenRecovery" />
                 </StackPanel>
                 <TextBlock x:Name="Clock" Grid.Column="1" Margin="10,0" VerticalAlignment="Center" FontWeight="SemiBold" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">

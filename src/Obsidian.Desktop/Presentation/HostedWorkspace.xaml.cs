@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using Obsidian.Desktop.Core;
 using Obsidian.Desktop.Windows;
 using Obsidian.WindowHosting;
 
@@ -18,12 +19,14 @@ public partial class HostedWorkspace : UserControl
         internal NativeAppHost Host { get; } = host;
         internal EmbeddedAppLaunch? Launch { get; set; }
         internal long Deadline { get; set; }
+        internal WorkspaceRecoveryEntry? RecoveryEntry { get; set; }
         internal bool WasAttached { get; set; }
         internal string? Notice { get; set; }
     }
 
     private readonly List<WorkspaceTab> tabs = [];
     private WorkspaceTab? selected;
+    private WorkspaceRecovery? recovery;
     internal event Action? Changed;
 
     public HostedWorkspace()
@@ -34,14 +37,18 @@ public partial class HostedWorkspace : UserControl
     internal IReadOnlyList<HostedDockApp> DockApps => tabs.Select(tab =>
         new HostedDockApp(tab.App, tab == selected, tab.Host.IsAttached)).ToArray();
 
+    internal void InitializeRecovery(WorkspaceRecovery store) => recovery = store;
+
     internal void Open(InstalledApp app, EmbeddableApp kind)
     {
         var existing = tabs.Find(tab => tab.Kind == kind);
         if (existing is not null)
         {
-            SelectTab(existing);
+            RequestTab(existing);
             return;
         }
+
+        if (!CanHideSelected()) return;
 
         var host = new NativeAppHost { Focusable = true, Visibility = Visibility.Hidden };
         System.Windows.Automation.AutomationProperties.SetName(host, app.Name + " embedded content");
@@ -78,6 +85,14 @@ public partial class HostedWorkspace : UserControl
 
     internal bool DetachAll()
     {
+        var blocked = tabs.Find(tab => tab.Host.DialogIsOpen);
+        if (blocked is not null)
+        {
+            SelectTab(blocked);
+            SetNotice(blocked, "Finish the app’s open dialog before exiting OBSIDIAN.");
+            return false;
+        }
+
         foreach (var tab in tabs.ToArray())
         {
             if (!Remove(tab))
@@ -88,6 +103,13 @@ public partial class HostedWorkspace : UserControl
         }
 
         return true;
+    }
+
+    internal bool CanHideSelected()
+    {
+        if (selected is not { Host.DialogIsOpen: true } blocked) return true;
+        SetNotice(blocked, "Finish the app’s open dialog before switching views.");
+        return false;
     }
 
     private void Start(WorkspaceTab tab)
@@ -115,15 +137,23 @@ public partial class HostedWorkspace : UserControl
         bool launchedWindowIsActive = RunningWindows.Foreground == target.Handle;
         try
         {
+            if (tab.Launch is { } launch && recovery is not null)
+            {
+                var entry = new WorkspaceRecoveryEntry(tab.Kind, launch.Marker);
+                recovery.Record(entry);
+                tab.RecoveryEntry = entry;
+            }
+
             tab.Host.Attach(target);
             tab.WasAttached = true;
             tab.Launch = null;
             SetNotice(tab, null);
             if (launchedWindowIsActive && tab == selected) Window.GetWindow(this)?.Activate();
         }
-        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            SetNotice(tab, $"Could not embed {tab.App.Name}. {error.Message}");
+            string? recoveryNotice = tab.Host.HasWindow ? null : CompleteRecovery(tab);
+            SetNotice(tab, $"Could not embed {tab.App.Name}. {error.Message} {recoveryNotice}".TrimEnd());
         }
     }
 
@@ -137,12 +167,17 @@ public partial class HostedWorkspace : UserControl
             item.Host.Visibility = item == selected ? Visibility.Visible : Visibility.Hidden;
             var button = new Button { Content = item.App.Name, Margin = new Thickness(0, 0, 8, 0) };
             if (item == selected) button.SetResourceReference(BorderBrushProperty, "AccentBrush");
-            button.Click += (_, _) => SelectTab(item);
+            button.Click += (_, _) => RequestTab(item);
             TabButtons.Children.Add(button);
         }
 
         RefreshStatus();
         Changed?.Invoke();
+    }
+
+    private void RequestTab(WorkspaceTab tab)
+    {
+        if (selected == tab || CanHideSelected()) SelectTab(tab);
     }
 
     private void SetNotice(WorkspaceTab tab, string? notice)
@@ -157,6 +192,7 @@ public partial class HostedWorkspace : UserControl
         StatusText.Text = selected?.Notice;
         StatusText.Visibility = selected?.Notice is null ? Visibility.Collapsed : Visibility.Visible;
         DetachButton.Content = selected?.Host.HasWindow == true ? "_Detach app" : "_Close tab";
+        CloseAppButton.Visibility = selected?.Host.IsAttached == true ? Visibility.Visible : Visibility.Collapsed;
         RetryButton.Visibility = selected is { Deadline: 0, WasAttached: false } tab && !tab.Host.HasWindow
             ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -173,6 +209,14 @@ public partial class HostedWorkspace : UserControl
         if (selected is { } tab) Remove(tab);
     }
 
+    private void CloseSelected(object sender, RoutedEventArgs e)
+    {
+        if (selected is not { } tab || !CanHideSelected()) return;
+        SetNotice(tab, tab.Host.RequestClose()
+            ? "Close requested. Respond to any prompt in the app."
+            : "Windows declined to deliver the close request.");
+    }
+
     private bool Remove(WorkspaceTab tab)
     {
         try { tab.Host.Detach(); }
@@ -183,9 +227,26 @@ public partial class HostedWorkspace : UserControl
         }
 
         tabs.Remove(tab);
+        string? notice = CompleteRecovery(tab);
         HostSurface.Children.Remove(tab.Host);
         tab.Host.Dispose();
         SelectTab(selected == tab ? tabs.LastOrDefault() : selected);
+        if (notice is not null && selected is { } remaining) SetNotice(remaining, notice);
         return true;
+    }
+
+    private string? CompleteRecovery(WorkspaceTab tab)
+    {
+        if (tab.RecoveryEntry is not { } entry) return null;
+        try
+        {
+            recovery?.Complete(entry);
+            tab.RecoveryEntry = null;
+            return null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return "The app was detached, but the recovery entry could not be cleared.";
+        }
     }
 }

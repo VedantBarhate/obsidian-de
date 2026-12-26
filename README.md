@@ -4,7 +4,7 @@ OBSIDIAN is a native desktop environment in development for Windows 11 x64. It r
 
 ## Project status
 
-The [desktop app](src/Obsidian.Desktop/README.md) includes the backdrop, clock panel, appearance settings, searchable **Apps** launcher, and dock. The experimental in-app workspace hosts Notepad and File Explorer in tabs inside OBSIDIAN.
+The [desktop app](src/Obsidian.Desktop/README.md) includes the backdrop, clock panel, appearance settings, searchable **Apps** launcher, dock, and **Windows** panel for managing running apps. The experimental in-app workspace hosts Notepad and File Explorer in tabs inside OBSIDIAN.
 
 Build and run from PowerShell at the repository root with the .NET 9 SDK and Windows Desktop runtime installed.
 

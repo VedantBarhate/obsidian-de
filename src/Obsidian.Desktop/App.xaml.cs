@@ -23,7 +23,7 @@ public partial class App : Application
         string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string settingsFile = Path.Combine(localData, "Obsidian", "settings.json");
         var session = new DesktopSession(new SettingsStore(settingsFile), e.Args.Contains("--windowed"));
-        MainWindow = new ShellWindow(session);
+        MainWindow = new ShellWindow(session, new WorkspaceRecovery(Path.Combine(localData, "Obsidian", "workspace-recovery.json")));
         MainWindow.Show();
     }
 

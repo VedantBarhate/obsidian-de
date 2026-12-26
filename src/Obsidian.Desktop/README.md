@@ -22,15 +22,21 @@ dotnet build .\src\Obsidian.Desktop\Obsidian.Desktop.csproj -c Release
 - Click a running app’s dock tile to switch to it. A group with several windows opens a list of titles. Selecting a minimized window asks Windows to restore it first. If Windows denies foreground activation, the dock shows that outcome.
 - Use **Apps → Open file** to browse for a file and open it with its Windows default app. Search text is used to filter the catalog.
 
-The dock appears on the OBSIDIAN desktop surface. Running windows are grouped by app identity or executable where Windows supplies that metadata. Apps hosted by a shared system process may appear as individual windows. The dock refreshes window state while visible. Event-driven window tracking and additional window controls are Stage 3 work.
+The dock appears on the OBSIDIAN desktop surface. Running windows are grouped by app identity or executable where Windows supplies that metadata. Apps hosted by a shared system process may appear as individual windows. Windows events keep the dock and **Windows** panel current as apps open, close, or change state. [Win32 event hooks](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwineventhook)
+
+## Manage windows
+
+- Open **Windows** from the top panel or choose **Window controls** from a running app’s dock menu. Select a window to switch to it, minimize, maximize, restore, or close it. **Close window** lets the app show its own save or confirmation prompt. [Windows close requests](https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-close)
+- To move a restored window, enter its X and Y position in Windows desktop pixels and select **Move**. To resize it, enter its width and height in pixels and select **Resize**. **Snap left** and **Snap right** position the window in the current monitor’s work area. Some apps enforce minimum sizes or restrict positioning.
+- If an app has a dialog open, use **Switch to** to reach it. Finish the dialog before changing the window’s position or state.
 
 ## Use the in-app workspace
 
 - Select **Notepad** or **File Explorer** in **Apps** and choose **Open inside OBSIDIAN**. The dock opens or returns to the same workspace tab for these apps. Other installed apps use **Open in Windows**.
-- Switch between the two apps using their workspace tabs or dock tiles. **Detach app** returns the selected window to the Windows desktop. Normal exit detaches all workspace windows and leaves their apps open.
+- Switch between the two apps using their workspace tabs or dock tiles. **Close app** lets the app prompt to save files. **Detach app** returns the selected window to the Windows desktop. Normal exit detaches all workspace windows and leaves their apps open. Finish any open app dialog before switching tabs, detaching it, or exiting OBSIDIAN.
 - Notepad starts with an empty temporary text file, and File Explorer opens a temporary folder. Use **Save As** for a permanent Notepad document. If Notepad adds the scratch file to an existing window, open the named scratch file in a fresh Notepad window and select **Retry attachment**. You can find the file under `%TEMP%\Obsidian-Embed-<id>`.
 
-Native hosting is experimental. Some app dialogs use their own Windows windows. A crash or forced termination can interrupt cleanup, so use test files while trying the workspace. The probe and desktop share the [window hosting code](../Obsidian.WindowHosting/EmbeddedWindow.cs). [Windows window-parenting documentation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setparent)
+Native hosting is experimental. Some app dialogs use their own Windows windows. After an unexpected exit, **Recovery** can reopen recorded scratch files and folders. An abrupt exit can destroy a hosted window and lose its unsaved edits. The probe and desktop share the [window hosting code](../Obsidian.WindowHosting/EmbeddedWindow.cs). [Windows window-parenting documentation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setparent)
 
 For a temporary windowed launch, exit the running session and use the command below. The startup override leaves your saved desktop mode in place until you select a different mode in **Appearance**.
 
@@ -40,15 +46,19 @@ For a temporary windowed launch, exit the running session and use the command be
 
 ## Project structure
 
-- `Core` holds appearance preferences and the JSON store. Saves replace the settings file after the new content has been written.
-- `Windows` handles backdrop and panel placement, display change notifications, and registration of the exit shortcut.
+- `Core` holds settings and the workspace recovery record. Updates replace each file after the new content has been written.
+- `Windows` handles window tracking and controls, desktop placement, display change notifications, and the exit shortcut.
 - `Presentation` contains the WPF windows, wallpaper loading, and shared theme resources. The feasibility prototype remains under `prototype/Obsidian.Stage0`.
 
 ## Verification
 
+### Stage 3
+
+On Windows 11, a disposable window was detected and removed through live Windows events. Verified moving, resizing, snapping in both directions, minimizing, maximizing, restoring, graceful close, and safe handling of a window that had already closed. In the **Windows** panel, the test window showed its own confirmation dialog on close, and OBSIDIAN blocked snapping while the dialog was open. Stopping a disposable host process destroyed its embedded Notepad window. A separate test verified that recovery retains recorded scratch locations after an unexpected exit and clears them on normal detach. Mixed-DPI hosting still needs a test on displays with different scale settings.
+
 ### In-app workspace
 
-On Windows 11, Notepad and File Explorer ran inside the main app. Verified typing in Notepad and opening its Save As dialog, navigating to a subfolder in Explorer, switching between both workspace tabs, resizing the workspace between Fullscreen and Windowed, detaching Explorer, and retaining an unsaved Notepad edit after normal OBSIDIAN exit. On this machine Notepad reused an existing window during a second launch. Opening the scratch document in a fresh window let **Retry attachment** complete while the existing window stayed separate. Mixed-DPI and forced-exit recovery still need verification.
+On Windows 11, Notepad and File Explorer ran inside the main app. Verified typing in Notepad and opening its Save As dialog, navigating to a subfolder in Explorer, switching between both workspace tabs, resizing the workspace between Fullscreen and Windowed, detaching Explorer, and retaining an unsaved Notepad edit after normal OBSIDIAN exit. On this machine Notepad reused an existing window during a second launch. Opening the scratch document in a fresh window let **Retry attachment** complete while the existing window stayed separate.
 
 ### Stage 2
 

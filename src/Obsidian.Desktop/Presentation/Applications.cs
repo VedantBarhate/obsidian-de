@@ -9,7 +9,8 @@ internal sealed class Applications(DesktopSession session)
 {
     private Task? discovery;
     private RunningWindow? lastActive;
-    private nint lastObservedForeground;
+    private IReadOnlyList<RunningWindow> windows = [];
+    private RunningWindow? foreground;
 
     internal IReadOnlyList<InstalledApp> Catalog { get; private set; } = [];
     internal string? DiscoveryError { get; private set; }
@@ -43,23 +44,16 @@ internal sealed class Applications(DesktopSession session)
 
     internal string? TogglePin(string id, string name) => session.TogglePin(new PinnedApp(id, name)) ? null : session.Notice;
 
-    internal void ObserveForeground(nint ownWindow)
+    internal void UpdateWindows(IReadOnlyList<RunningWindow> current)
     {
-        nint foreground = RunningWindows.Foreground;
-        if (foreground != 0 && foreground != ownWindow && lastObservedForeground != foreground)
-        {
-            lastObservedForeground = foreground;
-            lastActive = RunningWindows.List().FirstOrDefault(window => window.Handle == foreground) ?? lastActive;
-        }
+        windows = current;
+        nint activeHandle = RunningWindows.Foreground;
+        foreground = windows.FirstOrDefault(window => window.Handle == activeHandle);
+        lastActive = foreground ?? lastActive;
     }
 
     internal IReadOnlyList<DockEntry> GetDockEntries(IReadOnlyList<HostedDockApp> hostedApps)
     {
-        var windows = RunningWindows.List();
-        nint activeHandle = RunningWindows.Foreground;
-        var foreground = windows.FirstOrDefault(window => window.Handle == activeHandle);
-        lastActive = foreground ?? lastActive;
-
         var appsById = Catalog.ToDictionary(app => app.Id, StringComparer.OrdinalIgnoreCase);
         var appsByIdentity = Catalog.Where(app => app.AppUserModelId is not null)
             .ToLookup(app => app.AppUserModelId!, StringComparer.OrdinalIgnoreCase);

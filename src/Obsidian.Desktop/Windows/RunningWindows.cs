@@ -5,7 +5,10 @@ using Microsoft.Win32.SafeHandles;
 namespace Obsidian.Desktop.Windows;
 
 internal sealed record RunningWindow(nint Handle, uint ProcessId, uint ThreadId, string Title,
-    string? Executable, string? AppUserModelId, bool Minimized);
+    string? Executable, string? AppUserModelId, bool Minimized, bool Maximized)
+{
+    internal bool SameWindow(RunningWindow other) => Handle == other.Handle && ProcessId == other.ProcessId && ThreadId == other.ThreadId;
+}
 
 internal static class RunningWindows
 {
@@ -14,6 +17,7 @@ internal static class RunningWindows
     private const int AppWindow = 0x00040000;
     private const int NoActivate = 0x08000000;
     private const uint Owner = 4;
+    private const uint Root = 2;
     private const int Cloaked = 14;
     private const uint QueryLimitedInformation = 0x1000;
     private const int Restore = 9;
@@ -48,7 +52,7 @@ internal static class RunningWindows
                 processInfo.Add(pid, process);
             }
 
-            windows.Add(new RunningWindow(handle, pid, threadId, name, process.Executable, process.AppId, IsIconic(handle)));
+            windows.Add(new RunningWindow(handle, pid, threadId, name, process.Executable, process.AppId, IsIconic(handle), IsZoomed(handle)));
             return true;
         }, 0);
         return windows;
@@ -74,12 +78,14 @@ internal static class RunningWindows
             return "That window is no longer available.";
         }
 
-        SetForegroundWindow(window.Handle);
-        return await WaitForAsync(window, () => GetForegroundWindow() == window.Handle)
+        nint destination = ModalWindow.GetVisiblePopup(window.Handle);
+        if (destination == 0) destination = window.Handle;
+        SetForegroundWindow(destination);
+        return await WaitForAsync(window, () => GetForegroundWindow() == destination)
             ? null : "Windows did not bring this window forward. Select it from the Windows taskbar or try again.";
     }
 
-    private static async Task<bool> WaitForAsync(RunningWindow window, Func<bool> completed)
+    internal static async Task<bool> WaitForAsync(RunningWindow window, Func<bool> completed)
     {
         for (int attempt = 0; attempt < 10 && IsCurrent(window); attempt++)
         {
@@ -90,12 +96,12 @@ internal static class RunningWindows
         return IsCurrent(window) && completed();
     }
 
-    private static bool IsCurrent(RunningWindow window) =>
+    internal static bool IsCurrent(RunningWindow window) =>
         GetWindowThreadProcessId(window.Handle, out uint pid) == window.ThreadId && pid == window.ProcessId && IsEligible(window.Handle);
 
     private static bool IsEligible(nint handle)
     {
-        if (!IsWindowVisible(handle)) return false;
+        if (!IsWindowVisible(handle) || GetAncestor(handle, Root) != handle) return false;
         int style = GetWindowLong(handle, ExtendedStyle);
         return (style & (ToolWindow | NoActivate)) == 0 &&
             ((style & AppWindow) != 0 || GetWindow(handle, Owner) == 0) &&
@@ -134,6 +140,9 @@ internal static class RunningWindows
     [DllImport("user32.dll")]
     private static extern nint GetWindow(nint handle, uint command);
 
+    [DllImport("user32.dll")]
+    private static extern nint GetAncestor(nint handle, uint flags);
+
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
     private static extern int GetWindowLong(nint handle, int index);
 
@@ -149,7 +158,11 @@ internal static class RunningWindows
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool IsIconic(nint handle);
+    internal static extern bool IsIconic(nint handle);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool IsZoomed(nint handle);
 
     [DllImport("user32.dll")]
     private static extern nint GetForegroundWindow();
@@ -160,7 +173,7 @@ internal static class RunningWindows
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ShowWindowAsync(nint handle, int command);
+    internal static extern bool ShowWindowAsync(nint handle, int command);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(nint handle, int attribute, out int value, int size);

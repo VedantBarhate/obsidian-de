@@ -14,6 +14,7 @@ public partial class AppDock : UserControl
     private IReadOnlyList<DockEntry> entries = [];
     private ContextMenu? openMenu;
     private bool activating;
+    internal event Action<RunningWindow>? ManageWindowRequested;
 
     public AppDock()
     {
@@ -128,6 +129,17 @@ public partial class AppDock : UserControl
         if (includeActions)
         {
             if (menu.Items.Count != 0 && (entry.App is not null || entry.Pinned)) menu.Items.Add(new Separator());
+            if (entry.Windows.FirstOrDefault() is { } first)
+            {
+                var manage = new MenuItem { Header = "Window controls" };
+                manage.Click += (_, _) =>
+                {
+                    menu.IsOpen = false;
+                    Dispatcher.InvokeAsync(() => ManageWindowRequested?.Invoke(first));
+                };
+                menu.Items.Add(manage);
+            }
+
             if (entry.App is { } app)
             {
                 var launch = new MenuItem { Header = EmbeddedAppSupport.Identify(app) is not null ? "Open in Windows" : "Open new" };

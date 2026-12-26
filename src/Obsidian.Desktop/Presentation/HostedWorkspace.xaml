@@ -8,6 +8,8 @@
                     BorderThickness="0,0,0,1" Padding="8,5">
                 <DockPanel>
                     <Button x:Name="DetachButton" DockPanel.Dock="Right" Content="_Detach app" Click="RemoveSelected" />
+                    <Button x:Name="CloseAppButton" DockPanel.Dock="Right" Content="Close _app" Click="CloseSelected"
+                            Margin="0,0,8,0" Visibility="Collapsed" />
                     <Button x:Name="RetryButton" DockPanel.Dock="Right" Content="_Retry attachment" Visibility="Collapsed"
                             Margin="0,0,8,0" Click="RetrySelected" />
                     <StackPanel x:Name="TabButtons" Orientation="Horizontal" />

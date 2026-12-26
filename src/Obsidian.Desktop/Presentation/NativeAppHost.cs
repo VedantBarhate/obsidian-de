@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using Obsidian.Desktop.Windows;
 using Obsidian.WindowHosting;
 
 namespace Obsidian.Desktop.Presentation;
@@ -14,6 +16,7 @@ internal sealed class NativeAppHost : HwndHost
 
     internal bool HasWindow => embedded is { IsAlive: true };
     internal bool IsAttached => embedded is { IsAttached: true };
+    internal bool DialogIsOpen => embedded is { IsAttached: true } window && ModalWindow.IsBlocked(window.Handle);
     internal event Action<string>? ResizeError;
 
     internal void Attach(WindowIdentity target)
@@ -38,9 +41,12 @@ internal sealed class NativeAppHost : HwndHost
 
     internal void Detach()
     {
+        if (DialogIsOpen) throw new InvalidOperationException("Finish the app’s dialog before detaching it.");
         embedded?.Restore();
         embedded = null;
     }
+
+    internal bool RequestClose() => embedded is { IsAttached: true } window && !DialogIsOpen && ModalWindow.RequestClose(window.Handle);
 
     protected override HandleRef BuildWindowCore(HandleRef hwndParent)
     {
@@ -64,11 +70,25 @@ internal sealed class NativeAppHost : HwndHost
     {
         if (msg == SizeMessage && embedded is { IsAttached: true } window)
         {
-            try { window.Fit(); }
-            catch (Win32Exception error) { ResizeError?.Invoke(error.Message); }
+            Fit(window);
         }
 
         return base.WndProc(hwnd, msg, wParam, lParam, ref handled);
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (embedded is { IsAttached: true } window) Fit(window);
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void Fit(EmbeddedWindow window)
+    {
+        try { window.Fit(); }
+        catch (Win32Exception error) { ResizeError?.Invoke(error.Message); }
     }
 
     protected override bool TabIntoCore(TraversalRequest request)

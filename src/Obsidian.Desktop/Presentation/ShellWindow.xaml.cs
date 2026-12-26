@@ -1,6 +1,10 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -13,9 +17,11 @@ public partial class ShellWindow : Window
 {
     private const double PanelHeight = 48;
     private readonly DesktopSession session;
+    private readonly WorkspaceRecovery recovery;
     private readonly Applications apps;
     private readonly DispatcherTimer clockTimer = new(DispatcherPriority.Background);
-    private readonly DispatcherTimer dockTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer workspaceTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+    private WindowTracker? windowTracker;
     private ShellPlatform? platform;
     private BackdropWindow? backdrop;
     private AppearanceWindow? appearance;
@@ -26,11 +32,14 @@ public partial class ShellWindow : Window
     private bool placementFailed;
     private bool desktopVisible = true;
 
-    internal ShellWindow(DesktopSession session)
+    internal ShellWindow(DesktopSession session, WorkspaceRecovery recovery)
     {
         this.session = session;
+        this.recovery = recovery;
         apps = new Applications(session);
         InitializeComponent();
+        Workspace.InitializeRecovery(recovery);
+        RecoveryButton.Visibility = recovery.Previous.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Dock.Initialize(apps, Workspace, TryOpenInWorkspace);
         DataContext = session;
         if (session.Mode == DesktopMode.Windowed)
@@ -67,7 +76,7 @@ public partial class ShellWindow : Window
 
         if (!Workspace.DetachAll())
         {
-            CloseApps();
+            CloseOverlay();
             SetDesktopVisible(true);
             e.Cancel = true;
             return;
@@ -75,11 +84,13 @@ public partial class ShellWindow : Window
 
         closing = true;
         clockTimer.Stop();
-        dockTimer.Stop();
+        workspaceTimer.Stop();
         session.Changed -= OnSettingsChanged;
         apps.CatalogChanged -= Dock.Refresh;
-        Workspace.Changed -= Dock.Refresh;
+        Workspace.Changed -= RefreshWindowSnapshot;
+        Dock.ManageWindowRequested -= ShowWindowManager;
         Application.Current.Activated -= OnApplicationActivated;
+        windowTracker?.Dispose();
         platform?.Dispose();
         CloseBackdrop();
     }
@@ -94,19 +105,22 @@ public partial class ShellWindow : Window
         loaded = true;
         session.Changed += OnSettingsChanged;
         apps.CatalogChanged += Dock.Refresh;
-        Workspace.Changed += Dock.Refresh;
+        Workspace.Changed += RefreshWindowSnapshot;
+        Dock.ManageWindowRequested += ShowWindowManager;
         Application.Current.Activated += OnApplicationActivated;
+        windowTracker = new WindowTracker();
+        windowTracker.Changed += OnWindowsChanged;
         clockTimer.Tick += (_, _) => UpdateClock();
         UpdateClock();
         clockTimer.Start();
         ApplyLayout();
-        dockTimer.Tick += (_, _) =>
+        windowTracker.Refresh();
+        workspaceTimer.Tick += (_, _) =>
         {
             Workspace.Poll();
-            if (Dock.IsVisible) Dock.Refresh();
-            else apps.ObserveForeground(new WindowInteropHelper(this).Handle);
+            if (windowTracker.NeedsPolling) windowTracker.Refresh();
         };
-        dockTimer.Start();
+        workspaceTimer.Start();
         _ = apps.RefreshAsync();
     }
 
@@ -135,9 +149,16 @@ public partial class ShellWindow : Window
         Dock.Refresh();
     }
 
-    private void OnApplicationActivated(object? sender, EventArgs e) => SetDesktopVisible(true);
+    private void OnApplicationActivated(object? sender, EventArgs e)
+    {
+        SetDesktopVisible(true);
+        RefreshWindowSnapshot();
+    }
 
-    private void ToggleDesktop(object sender, RoutedEventArgs e) => SetDesktopVisible(!desktopVisible);
+    private void ToggleDesktop(object sender, RoutedEventArgs e)
+    {
+        if (!desktopVisible || Workspace.CanHideSelected()) SetDesktopVisible(!desktopVisible);
+    }
 
     private void SetDesktopVisible(bool visible)
     {
@@ -277,31 +298,115 @@ public partial class ShellWindow : Window
     private void OpenApps(object sender, RoutedEventArgs e)
     {
         SetDesktopVisible(true);
-        if (LauncherHost.Content is not null)
+        if (LauncherHost.Content is AppLauncher)
         {
-            CloseApps();
+            CloseOverlay();
             return;
         }
 
         var launcher = new AppLauncher(apps);
         launcher.Finished += () =>
         {
-            CloseApps();
+            CloseOverlay();
             if (launcher.RequestedApp is { } app) OpenInstalledApp(app);
             else if (launcher.RequestedFile is { } file) Dock.Report(AppCatalog.OpenFile(file));
         };
-        // Native child windows sit above WPF overlays. Hide their viewport while Apps is open.
-        WorkspaceLayer.Visibility = Visibility.Hidden;
-        LauncherLayer.Visibility = Visibility.Visible;
-        LauncherHost.Content = launcher;
+        ShowOverlay(launcher);
     }
 
-    private void CloseApps()
+    private void OpenWindows(object sender, RoutedEventArgs e)
     {
+        if (LauncherHost.Content is WindowManager) CloseOverlay();
+        else ShowWindowManager();
+    }
+
+    private void OpenRecovery(object sender, RoutedEventArgs e)
+    {
+        if (recovery.Previous.Count == 0) return;
+        SetDesktopVisible(true);
+        var menu = new ContextMenu { PlacementTarget = RecoveryButton, Placement = PlacementMode.Bottom,
+            Background = (Brush)FindResource("SurfaceBrush"), Foreground = (Brush)FindResource("TextBrush") };
+        menu.Items.Add(new MenuItem { Header = "Saved files from the interrupted workspace", IsEnabled = false });
+        foreach (var entry in recovery.Previous)
+        {
+            var item = new MenuItem { Header = $"Open {entry.Name} scratch location · {entry.Marker}" };
+            item.Click += (_, _) => OpenRecoveredLocation(entry);
+            menu.Items.Add(item);
+        }
+
+        menu.Items.Add(new Separator());
+        var dismiss = new MenuItem { Header = "Clear recovery list" };
+        dismiss.Click += (_, _) =>
+        {
+            try
+            {
+                recovery.DismissPrevious();
+                RecoveryButton.Visibility = Visibility.Collapsed;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Dock.Report("The recovery list could not be cleared.");
+            }
+        };
+        menu.Items.Add(dismiss);
+        menu.IsOpen = true;
+    }
+
+    private void OpenRecoveredLocation(WorkspaceRecoveryEntry entry)
+    {
+        if (File.Exists(entry.ScratchPath))
+        {
+            Dock.Report(AppCatalog.OpenFile(entry.ScratchPath));
+            return;
+        }
+
+        if (!Directory.Exists(entry.DirectoryPath))
+        {
+            Dock.Report("The scratch location is no longer available.");
+            return;
+        }
+
+        try { using var process = Process.Start(new ProcessStartInfo(entry.DirectoryPath) { UseShellExecute = true }); }
+        catch (Win32Exception error) { Dock.Report($"Could not open the scratch folder. {error.Message}"); }
+    }
+
+    private void ShowWindowManager(RunningWindow? selection = null)
+    {
+        SetDesktopVisible(true);
+        var manager = new WindowManager();
+        manager.Finished += CloseOverlay;
+        manager.ActionCompleted += RefreshWindowSnapshot;
+        manager.SetWindows(windowTracker?.Windows ?? [], selection);
+        ShowOverlay(manager);
+    }
+
+    private void OnWindowsChanged()
+    {
+        if (closing || windowTracker is null) return;
+        apps.UpdateWindows(windowTracker.Windows);
+        if (LauncherHost.Content is WindowManager manager) manager.SetWindows(windowTracker.Windows);
+        Dock.Refresh();
+    }
+
+    private void RefreshWindowSnapshot() => windowTracker?.Refresh();
+
+    private void ShowOverlay(FrameworkElement content)
+    {
+        if (!Workspace.CanHideSelected()) return;
+        // Native child windows sit above WPF overlays.
+        WorkspaceLayer.Visibility = Visibility.Hidden;
+        LauncherLayer.Visibility = Visibility.Visible;
+        LauncherHost.Content = content;
+    }
+
+    private void CloseOverlay()
+    {
+        bool windowManager = LauncherHost.Content is WindowManager;
         LauncherHost.Content = null;
         LauncherLayer.Visibility = Visibility.Collapsed;
         WorkspaceLayer.Visibility = Visibility.Visible;
-        AppsButton.Focus();
+        if (windowManager) WindowsButton.Focus();
+        else AppsButton.Focus();
     }
 
     internal void OpenInstalledApp(InstalledApp app)
