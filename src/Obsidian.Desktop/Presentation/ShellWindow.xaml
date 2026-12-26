@@ -7,7 +7,7 @@
         Background="{StaticResource BackgroundBrush}" Foreground="{StaticResource TextBrush}"
         FontFamily="Segoe UI" FontSize="13" Loaded="OnLoaded">
     <DockPanel KeyboardNavigation.TabNavigation="Cycle">
-        <Border DockPanel.Dock="Top" Height="48" Background="{StaticResource SurfaceBrush}"
+        <Border x:Name="TopPanel" DockPanel.Dock="Top" Height="48" Background="{StaticResource SurfaceBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
             <Grid Margin="16,0">
                 <Grid.ColumnDefinitions>
@@ -31,7 +31,16 @@
         <Grid x:Name="WallpaperView" Visibility="Collapsed">
             <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                             Focusable="False" IsTabStop="False" ContentTemplate="{StaticResource WallpaperTemplate}" />
-            <local:AppDock x:Name="Dock" MaxWidth="1050" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16,0,16,20" />
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid x:Name="WorkspaceLayer">
+                    <local:HostedWorkspace x:Name="Workspace" />
+                </Grid>
+                <local:AppDock x:Name="Dock" Grid.Row="1" MaxWidth="1050" HorizontalAlignment="Center" />
+            </Grid>
             <Border x:Name="LauncherLayer" Background="#990B0D10" Visibility="Collapsed">
                 <ContentControl x:Name="LauncherHost" Focusable="False" HorizontalContentAlignment="Stretch"
                                 VerticalContentAlignment="Stretch" />

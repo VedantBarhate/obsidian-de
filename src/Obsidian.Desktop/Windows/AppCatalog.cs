@@ -132,15 +132,32 @@ internal static class AppCatalog
 
                             bool packaged = identity.Contains('!');
                             string id = "app:" + identity;
+                            if (identity.Equals("Microsoft.Windows.Explorer", StringComparison.OrdinalIgnoreCase))
+                            {
+                                string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+                                int shortcutIndex = apps.FindIndex(app => app.Kind == AppLaunchKind.Shortcut &&
+                                    app.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase) &&
+                                    (app.ExecutablePath is null || app.ExecutablePath.Equals(explorer, StringComparison.OrdinalIgnoreCase)));
+                                if (shortcutIndex >= 0)
+                                {
+                                    // Keep existing pins for the Explorer shortcut while attaching its Shell identity.
+                                    var shortcut = apps[shortcutIndex];
+                                    apps[shortcutIndex] = new InstalledApp(shortcut.Id, shortcut.Name, shortcut.Target,
+                                        shortcut.Kind, explorer, identity);
+                                    continue;
+                                }
+
+                                if (ids.Add(id)) apps.Add(new InstalledApp(id, name, identity, AppLaunchKind.ShellEntry, explorer, identity));
+                                continue;
+                            }
+
                             if ((!packaged && names.Contains(name)) || !ids.Add(id))
                             {
                                 continue;
                             }
 
-                            string? executable = identity.Equals("Microsoft.Windows.Explorer", StringComparison.OrdinalIgnoreCase)
-                                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe") : null;
                             apps.Add(new InstalledApp(id, name, identity, packaged ? AppLaunchKind.Packaged : AppLaunchKind.ShellEntry,
-                                executable, identity));
+                                appUserModelId: identity));
                         }
                         catch (COMException) { }
                         finally { Release(item); }

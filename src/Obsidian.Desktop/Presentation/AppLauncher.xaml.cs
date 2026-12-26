@@ -61,6 +61,8 @@ public partial class AppLauncher : UserControl
         var app = Results.SelectedItem as InstalledApp;
         PinButton.IsEnabled = LaunchButton.IsEnabled = app is not null;
         PinButton.Content = app is not null && apps.IsPinned(app.Id) ? "Un_pin from dock" : "_Pin to dock";
+        LaunchButton.Content = app is not null && EmbeddedAppSupport.Identify(app) is not null
+            ? "_Open inside OBSIDIAN" : "_Open in Windows";
     }
 
     private void PinSelected(object sender, RoutedEventArgs e)

@@ -9,6 +9,8 @@ namespace Obsidian.Desktop.Presentation;
 public partial class AppDock : UserControl
 {
     private Applications? apps;
+    private HostedWorkspace? workspace;
+    private Func<InstalledApp, bool>? openInWorkspace;
     private IReadOnlyList<DockEntry> entries = [];
     private ContextMenu? openMenu;
     private bool activating;
@@ -18,7 +20,12 @@ public partial class AppDock : UserControl
         InitializeComponent();
     }
 
-    internal void Initialize(Applications applications) => apps = applications;
+    internal void Initialize(Applications applications, HostedWorkspace hostedWorkspace, Func<InstalledApp, bool> tryOpen)
+    {
+        apps = applications;
+        workspace = hostedWorkspace;
+        openInWorkspace = tryOpen;
+    }
 
     internal void Refresh()
     {
@@ -27,7 +34,7 @@ public partial class AppDock : UserControl
             return;
         }
 
-        var next = apps.GetDockEntries();
+        var next = apps.GetDockEntries(workspace?.DockApps ?? []);
         if (entries.Count == next.Count && entries.Zip(next).All(pair => SameEntry(pair.First, pair.Second)))
         {
             return;
@@ -51,6 +58,11 @@ public partial class AppDock : UserControl
     private async void OpenDockItem(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: DockEntry entry } button)
+        {
+            return;
+        }
+
+        if (entry.App is { } supported && openInWorkspace?.Invoke(supported) == true)
         {
             return;
         }
@@ -118,7 +130,7 @@ public partial class AppDock : UserControl
             if (menu.Items.Count != 0 && (entry.App is not null || entry.Pinned)) menu.Items.Add(new Separator());
             if (entry.App is { } app)
             {
-                var launch = new MenuItem { Header = "Open new" };
+                var launch = new MenuItem { Header = EmbeddedAppSupport.Identify(app) is not null ? "Open in Windows" : "Open new" };
                 launch.Click += (_, _) => Report(AppCatalog.Launch(app));
                 menu.Items.Add(launch);
             }

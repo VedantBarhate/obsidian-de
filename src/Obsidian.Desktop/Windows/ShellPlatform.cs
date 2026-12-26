@@ -77,14 +77,25 @@ internal sealed class ShellPlatform : IDisposable
     internal static bool PlaceShell(nint handle, DesktopMode mode, int? panelHeight) =>
         TryGetBounds(mode, out var bounds) && Place(handle, bounds, panelHeight ?? bounds.Height, 0, NoActivate | NoZOrder);
 
+    internal static (int Left, int Top, int Right, int Bottom) GetWorkAreaInsets()
+    {
+        if (!TryGetPrimaryMonitor(out var monitor))
+        {
+            return default;
+        }
+
+        return (Math.Max(0, monitor.WorkArea.Left - monitor.Bounds.Left),
+            Math.Max(0, monitor.WorkArea.Top - monitor.Bounds.Top),
+            Math.Max(0, monitor.Bounds.Right - monitor.WorkArea.Right),
+            Math.Max(0, monitor.Bounds.Bottom - monitor.WorkArea.Bottom));
+    }
+
     private static bool Place(nint handle, Bounds bounds, int height, nint preceding, uint flags) =>
         SetWindowPos(handle, preceding, bounds.Left, bounds.Top, bounds.Width, height, flags);
 
     private static bool TryGetBounds(DesktopMode mode, out Bounds bounds)
     {
-        nint monitor = MonitorFromPoint(default, DefaultToPrimary);
-        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-        if (monitor == 0 || !GetMonitorInfo(monitor, ref info))
+        if (!TryGetPrimaryMonitor(out var info))
         {
             bounds = default;
             return false;
@@ -92,6 +103,13 @@ internal sealed class ShellPlatform : IDisposable
 
         bounds = mode == DesktopMode.Fullscreen ? info.Bounds : info.WorkArea;
         return true;
+    }
+
+    private static bool TryGetPrimaryMonitor(out MonitorInfo info)
+    {
+        nint monitor = MonitorFromPoint(default, DefaultToPrimary);
+        info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        return monitor != 0 && GetMonitorInfo(monitor, ref info);
     }
 
     private nint HandleMessage(nint handle, int message, nint wParam, nint lParam, ref bool handled)

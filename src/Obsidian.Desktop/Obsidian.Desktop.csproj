@@ -9,4 +9,7 @@
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <AssemblyName>Obsidian</AssemblyName>
     </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="../Obsidian.WindowHosting/*.cs" Link="Windows/WindowHosting/%(Filename)%(Extension)" />
+    </ItemGroup>
 </Project>

@@ -31,7 +31,7 @@ public partial class ShellWindow : Window
         this.session = session;
         apps = new Applications(session);
         InitializeComponent();
-        Dock.Initialize(apps);
+        Dock.Initialize(apps, Workspace, TryOpenInWorkspace);
         DataContext = session;
         if (session.Mode == DesktopMode.Windowed)
         {
@@ -65,13 +65,21 @@ public partial class ShellWindow : Window
             return;
         }
 
+        if (!Workspace.DetachAll())
+        {
+            CloseApps();
+            SetDesktopVisible(true);
+            e.Cancel = true;
+            return;
+        }
+
         closing = true;
         clockTimer.Stop();
         dockTimer.Stop();
         session.Changed -= OnSettingsChanged;
         apps.CatalogChanged -= Dock.Refresh;
+        Workspace.Changed -= Dock.Refresh;
         Application.Current.Activated -= OnApplicationActivated;
-        Application.Current.Deactivated -= OnApplicationDeactivated;
         platform?.Dispose();
         CloseBackdrop();
     }
@@ -86,14 +94,15 @@ public partial class ShellWindow : Window
         loaded = true;
         session.Changed += OnSettingsChanged;
         apps.CatalogChanged += Dock.Refresh;
+        Workspace.Changed += Dock.Refresh;
         Application.Current.Activated += OnApplicationActivated;
-        Application.Current.Deactivated += OnApplicationDeactivated;
         clockTimer.Tick += (_, _) => UpdateClock();
         UpdateClock();
         clockTimer.Start();
         ApplyLayout();
         dockTimer.Tick += (_, _) =>
         {
+            Workspace.Poll();
             if (Dock.IsVisible) Dock.Refresh();
             else apps.ObserveForeground(new WindowInteropHelper(this).Handle);
         };
@@ -127,8 +136,6 @@ public partial class ShellWindow : Window
     }
 
     private void OnApplicationActivated(object? sender, EventArgs e) => SetDesktopVisible(true);
-
-    private void OnApplicationDeactivated(object? sender, EventArgs e) => SetDesktopVisible(false);
 
     private void ToggleDesktop(object sender, RoutedEventArgs e) => SetDesktopVisible(!desktopVisible);
 
@@ -198,7 +205,8 @@ public partial class ShellWindow : Window
             Height = desktopVisible ? double.NaN : PanelHeight;
             int? height = desktopVisible ? null : (int)Math.Round(PanelHeight * VisualTreeHelper.GetDpi(this).DpiScaleY);
             nint handle = new WindowInteropHelper(this).Handle;
-            if (!backdrop.Place(mode) || !ShellPlatform.PlaceShell(handle, mode, height))
+            DesktopMode shellMode = desktopVisible ? mode : DesktopMode.WorkArea;
+            if (!backdrop.Place(mode) || !ShellPlatform.PlaceShell(handle, shellMode, height))
             {
                 placementFailed = true;
                 CloseBackdrop();
@@ -207,10 +215,25 @@ public partial class ShellWindow : Window
         }
 
         appliedMode = mode;
+        UpdateChromeMargins(mode == DesktopMode.Fullscreen && desktopVisible && !placementFailed);
         DesktopButton.Visibility = mode == DesktopMode.Windowed || placementFailed ? Visibility.Collapsed : Visibility.Visible;
         DesktopButton.Content = desktopVisible ? "_Hide desktop" : "_Show desktop";
         appearance?.UpdateSessionStatus(placementFailed, platform?.ShortcutAvailable == true);
         Dock.Refresh();
+    }
+
+    private void UpdateChromeMargins(bool coversMonitor)
+    {
+        var insets = coversMonitor ? ShellPlatform.GetWorkAreaInsets() : default;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var left = insets.Left / dpi.DpiScaleX;
+        var right = insets.Right / dpi.DpiScaleX;
+        var top = insets.Top / dpi.DpiScaleY;
+        var bottom = insets.Bottom / dpi.DpiScaleY;
+        TopPanel.Margin = new Thickness(left, top, right, 0);
+        Dock.Margin = new Thickness(16 + left, 0, 16 + right, 20 + bottom);
+        WorkspaceLayer.Margin = new Thickness(16 + left, 8, 16 + right, 8);
+        LauncherHost.Margin = new Thickness(left, 0, right, bottom);
     }
 
     private void ConfigureWindowed()
@@ -264,9 +287,11 @@ public partial class ShellWindow : Window
         launcher.Finished += () =>
         {
             CloseApps();
-            if (launcher.RequestedApp is { } app) Dock.Report(AppCatalog.Launch(app));
+            if (launcher.RequestedApp is { } app) OpenInstalledApp(app);
             else if (launcher.RequestedFile is { } file) Dock.Report(AppCatalog.OpenFile(file));
         };
+        // Native child windows sit above WPF overlays. Hide their viewport while Apps is open.
+        WorkspaceLayer.Visibility = Visibility.Hidden;
         LauncherLayer.Visibility = Visibility.Visible;
         LauncherHost.Content = launcher;
     }
@@ -275,6 +300,21 @@ public partial class ShellWindow : Window
     {
         LauncherHost.Content = null;
         LauncherLayer.Visibility = Visibility.Collapsed;
+        WorkspaceLayer.Visibility = Visibility.Visible;
         AppsButton.Focus();
+    }
+
+    internal void OpenInstalledApp(InstalledApp app)
+    {
+        if (!TryOpenInWorkspace(app)) Dock.Report(AppCatalog.Launch(app));
+    }
+
+    private bool TryOpenInWorkspace(InstalledApp app)
+    {
+        if (EmbeddedAppSupport.Identify(app) is not { } kind) return false;
+        SetDesktopVisible(true);
+        Dock.Report(null);
+        Workspace.Open(app, kind);
+        return true;
     }
 }

@@ -9,8 +9,8 @@ dotnet build .\src\Obsidian.Desktop\Obsidian.Desktop.csproj -c Release
 
 ## Use the desktop
 
-- Open **Appearance** from the clock panel. **Work area** is the default and leaves space for the Windows taskbar. **Fullscreen** covers the primary display with the backdrop. **Windowed** puts the panel and wallpaper in a resizable OBSIDIAN window.
-- In Work area and Fullscreen modes, OBSIDIAN opens with the wallpaper visible and returns to its panel when you switch to another app. Use **Show desktop** on the panel to reveal the wallpaper again. **Appearance** opens over the desktop so you can see wallpaper changes as you make them.
+- Open **Appearance** from the clock panel. **Work area** is the default and leaves space for the Windows taskbar. **Fullscreen** covers the primary display with the backdrop and keeps OBSIDIAN controls inside the Windows work area, so they remain usable if the taskbar appears. **Windowed** puts the panel and wallpaper in a resizable OBSIDIAN window.
+- In Work area and Fullscreen modes, OBSIDIAN opens with the wallpaper visible. The desktop surface stays expanded when a native app takes focus, so the wallpaper is visible around its window. Use **Hide desktop** to collapse OBSIDIAN to the panel and **Show desktop** to expand it again. **Appearance** opens over the desktop so you can see wallpaper changes as you make them.
 - Choose one of eight accent presets to update selections and keyboard focus throughout OBSIDIAN. Choose a PNG, JPEG, or BMP wallpaper, or select **Use default** for the built-in graphite gradient. Preferences save to `%LOCALAPPDATA%\Obsidian\settings.json`. OBSIDIAN reads a custom wallpaper from its original path and uses the gradient if the image becomes unavailable.
 - Select **Exit** or press **Ctrl+Alt+Shift+F11** to close OBSIDIAN. If the shortcut is already in use, **Appearance** shows its status. Launching OBSIDIAN again while it is running leaves the existing desktop session in place.
 - Use the OBSIDIAN taskbar button to return to its desktop. The panel and active desktop view use ordinary window ordering, and the passive backdrop stays non-activating. [Windows window positioning](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos)
@@ -23,6 +23,14 @@ dotnet build .\src\Obsidian.Desktop\Obsidian.Desktop.csproj -c Release
 - Use **Apps → Open file** to browse for a file and open it with its Windows default app. Search text is used to filter the catalog.
 
 The dock appears on the OBSIDIAN desktop surface. Running windows are grouped by app identity or executable where Windows supplies that metadata. Apps hosted by a shared system process may appear as individual windows. The dock refreshes window state while visible. Event-driven window tracking and additional window controls are Stage 3 work.
+
+## Use the in-app workspace
+
+- Select **Notepad** or **File Explorer** in **Apps** and choose **Open inside OBSIDIAN**. The dock opens or returns to the same workspace tab for these apps. Other installed apps use **Open in Windows**.
+- Switch between the two apps using their workspace tabs or dock tiles. **Detach app** returns the selected window to the Windows desktop. Normal exit detaches all workspace windows and leaves their apps open.
+- Notepad starts with an empty temporary text file, and File Explorer opens a temporary folder. Use **Save As** for a permanent Notepad document. If Notepad adds the scratch file to an existing window, open the named scratch file in a fresh Notepad window and select **Retry attachment**. You can find the file under `%TEMP%\Obsidian-Embed-<id>`.
+
+Native hosting is experimental. Some app dialogs use their own Windows windows. A crash or forced termination can interrupt cleanup, so use test files while trying the workspace. The probe and desktop share the [window hosting code](../Obsidian.WindowHosting/EmbeddedWindow.cs). [Windows window-parenting documentation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setparent)
 
 For a temporary windowed launch, exit the running session and use the command below. The startup override leaves your saved desktop mode in place until you select a different mode in **Appearance**.
 
@@ -38,6 +46,10 @@ For a temporary windowed launch, exit the running session and use the command be
 
 ## Verification
 
+### In-app workspace
+
+On Windows 11, Notepad and File Explorer ran inside the main app. Verified typing in Notepad and opening its Save As dialog, navigating to a subfolder in Explorer, switching between both workspace tabs, resizing the workspace between Fullscreen and Windowed, detaching Explorer, and retaining an unsaved Notepad edit after normal OBSIDIAN exit. On this machine Notepad reused an existing window during a second launch. Opening the scratch document in a fresh window let **Retry attachment** complete while the existing window stayed separate. Mixed-DPI and forced-exit recovery still need verification.
+
 ### Stage 2
 
 On Windows 11, the launcher listed 264 apps on the test machine. Tested search and Enter to launch Notepad, pinning and unpinning, pin persistence across restart, restoring a minimized Notepad window, choosing between two Notepad windows from one dock tile, and opening a local text file through its Windows association. An isolated check verified that Stage 1 settings still load and that launching a missing shortcut returns an unavailable message. The Release build passed with zero warnings and errors.
@@ -46,4 +58,4 @@ On Windows 11, the launcher listed 264 apps on the test machine. Tested search a
 
 The Release build passed with zero warnings and errors using SDK `9.0.306`. On Windows build `26300`, tested the clock panel, keyboard focus, mode switching at 100% scale, an accent change and relaunch, duplicate launch, and both exit paths while File Explorer was open. An isolated check verified wallpaper decoding and persistence with a local JPEG, plus reset and recovery from invalid images, missing files, and corrupt settings.
 
-After the wallpaper visibility fix, the app opened with a previously selected PNG still loaded. The desktop expanded to the work area, collapsed to the panel when switching to File Explorer, and reopened through the panel control. A separate rendering check confirmed that the desktop template painted a different image when it loaded the saved PNG. The [Stage 0 desktop checks](../../prototype/Obsidian.Stage0/README.md#remaining-checks-at-the-desktop) for Win+D, taskbar interaction, and a second display scale remain open in the test record.
+After the wallpaper visibility fix, the app opened with a previously selected PNG still loaded. The desktop expanded to the work area and the panel control collapsed and reopened it. A separate rendering check confirmed that the desktop template painted a different image when it loaded the saved PNG. The [Stage 0 desktop checks](../../prototype/Obsidian.Stage0/README.md#remaining-checks-at-the-desktop) for Win+D, taskbar interaction, and a second display scale remain open in the test record.

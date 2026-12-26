@@ -32,6 +32,12 @@ Discover apps from Start menu shortcuts and supported packaged-app entries. Add 
 
 **Pass check.** Find and launch existing apps by name, switch to a running window, pick between two windows from the same app, and reopen OBSIDIAN with favourites still in place. Open a local file through its Windows association and verify that a missing app entry produces a clear error.
 
+## In-app workspace milestone
+
+Use the native hosting probe to integrate File Explorer and Notepad into the OBSIDIAN desktop. Give each app a workspace tab and a dock entry. Start only a fresh window for the workspace and let users detach it to the Windows desktop. Keep the regular launch path available for apps outside the supported set.
+
+**Pass check.** Launch from Apps and the dock, type in Notepad, open a folder in Explorer, and switch tabs without losing state. Detach or exit with the native windows still available. Verify recovery and compatibility with additional apps before expanding the supported set.
+
 ## Stage 3 — Complete native window management
 
 Keep the window list current through Windows events. Add move, resize, minimize, maximize, restore, graceful close, and basic snapping for eligible windows. Check window identity before acting, and handle focus restrictions, DPI and monitor work area, modal dialogs, and windows that close between listing and selection.

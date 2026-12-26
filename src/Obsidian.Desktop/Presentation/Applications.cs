@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.IO;
-using System.Windows.Media;
 using Obsidian.Desktop.Core;
 using Obsidian.Desktop.Windows;
 
@@ -54,7 +53,7 @@ internal sealed class Applications(DesktopSession session)
         }
     }
 
-    internal IReadOnlyList<DockEntry> GetDockEntries()
+    internal IReadOnlyList<DockEntry> GetDockEntries(IReadOnlyList<HostedDockApp> hostedApps)
     {
         var windows = RunningWindows.List();
         nint activeHandle = RunningWindows.Foreground;
@@ -88,7 +87,16 @@ internal sealed class Applications(DesktopSession session)
             }
 
             groups.Remove(pin.Id, out var running);
-            entries.Add(new DockEntry(pin.Id, pin.Name, appsById.GetValueOrDefault(pin.Id), true, running ?? [], foreground, lastActive, HasLoaded));
+            var hosted = hostedApps.FirstOrDefault(item => string.Equals(item.App.Id, pin.Id, StringComparison.OrdinalIgnoreCase));
+            entries.Add(new DockEntry(pin.Id, pin.Name, hosted?.App ?? appsById.GetValueOrDefault(pin.Id), true,
+                running ?? [], foreground, lastActive, HasLoaded, hosted));
+        }
+
+        foreach (var hosted in hostedApps)
+        {
+            if (entries.Any(entry => string.Equals(entry.Id, hosted.App.Id, StringComparison.OrdinalIgnoreCase))) continue;
+            groups.Remove(hosted.App.Id, out var running);
+            entries.Add(new DockEntry(hosted.App.Id, hosted.App.Name, hosted.App, false, running ?? [], foreground, lastActive, HasLoaded, hosted));
         }
 
         foreach (var (id, running) in groups)
@@ -116,15 +124,15 @@ internal sealed class Applications(DesktopSession session)
 }
 
 internal sealed class DockEntry(string id, string name, InstalledApp? app, bool pinned, RunningWindow[] windows,
-    RunningWindow? foreground, RunningWindow? lastActive, bool catalogLoaded)
+    RunningWindow? foreground, RunningWindow? lastActive, bool catalogLoaded, HostedDockApp? hosted = null)
 {
     public string Id { get; } = id;
     public string Name { get; } = name;
     public string Initial => StringInfo.GetNextTextElement(Name);
     public bool Pinned { get; } = pinned;
     public string Description => $"{Name}, {State}";
-    public bool Highlighted { get; } = windows.Any(window => SameWindow(window, foreground ?? lastActive));
-    public string State { get; } = windows.Length switch
+    public bool Highlighted { get; } = hosted?.Selected == true || windows.Any(window => SameWindow(window, foreground ?? lastActive));
+    public string State { get; } = hosted is not null ? hosted.Attached ? "Inside OBSIDIAN" : "Workspace tab" : windows.Length switch
     {
         0 => app is not null ? "Pinned" : catalogLoaded ? "Unavailable" : "Loading",
         1 when SameWindow(windows[0], foreground) => "Active",
