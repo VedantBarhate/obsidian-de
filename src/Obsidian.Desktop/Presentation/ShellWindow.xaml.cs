@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
@@ -20,6 +21,7 @@ public partial class ShellWindow : Window
     private readonly WorkspaceRecovery recovery;
     private readonly Applications apps;
     private readonly WindowGroups windowGroups = new();
+    private readonly DesktopNotifications notifications = new();
     private readonly DispatcherTimer clockTimer = new(DispatcherPriority.Background);
     private readonly DispatcherTimer workspaceTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private WindowTracker? windowTracker;
@@ -32,6 +34,7 @@ public partial class ShellWindow : Window
     private bool loaded;
     private bool placementFailed;
     private bool desktopVisible = true;
+    private bool lowBattery;
 
     internal ShellWindow(DesktopSession session, WorkspaceRecovery recovery)
     {
@@ -57,6 +60,7 @@ public partial class ShellWindow : Window
         platform.ExitRequested += OnEmergencyExit;
         platform.ActivitiesRequested += OnActivitiesShortcut;
         platform.DisplayChanged += QueueDesktopPlacement;
+        platform.PowerChanged += UpdatePowerNotice;
         if (platform.ActivitiesShortcutAvailable) ActivitiesButton.ToolTip = "Activities (Ctrl+Alt+Space)";
     }
 
@@ -90,9 +94,12 @@ public partial class ShellWindow : Window
         clockTimer.Stop();
         workspaceTimer.Stop();
         session.Changed -= OnSettingsChanged;
+        notifications.Changed -= UpdateSystemBadge;
         apps.CatalogChanged -= Dock.Refresh;
+        apps.PinChanged -= OnPinChanged;
         Workspace.Changed -= RefreshWindowSnapshot;
         Dock.ManageWindowRequested -= ShowWindowManager;
+        Dock.NoticeReported -= OnDockNotice;
         Application.Current.Activated -= OnApplicationActivated;
         windowTracker?.Dispose();
         platform?.Dispose();
@@ -108,9 +115,12 @@ public partial class ShellWindow : Window
 
         loaded = true;
         session.Changed += OnSettingsChanged;
+        notifications.Changed += UpdateSystemBadge;
         apps.CatalogChanged += Dock.Refresh;
+        apps.PinChanged += OnPinChanged;
         Workspace.Changed += RefreshWindowSnapshot;
         Dock.ManageWindowRequested += ShowWindowManager;
+        Dock.NoticeReported += OnDockNotice;
         Application.Current.Activated += OnApplicationActivated;
         windowTracker = new WindowTracker();
         windowTracker.Changed += OnWindowsChanged;
@@ -125,7 +135,31 @@ public partial class ShellWindow : Window
             if (windowTracker.NeedsPolling) windowTracker.Refresh();
         };
         workspaceTimer.Start();
+        UpdatePowerNotice();
+        if (recovery.Previous.Count > 0)
+            notifications.Publish("Workspace recovery", "An earlier workspace was interrupted. Open Recovery to see its saved scratch locations.");
+        if (session.Notice is { } notice) notifications.Publish("Appearance", notice);
         _ = apps.RefreshAsync();
+    }
+
+    private void UpdatePowerNotice()
+    {
+        var power = SystemStatus.ReadPower();
+        if (power.HasBattery is null) return;
+        if (power.IsLow && !lowBattery)
+            notifications.Publish("Low battery", $"{power.Charge}% remaining. Connect your charger.");
+        lowBattery = power.IsLow;
+    }
+
+    private void OnPinChanged(string message) => notifications.Publish("Dock", message);
+    private void OnDockNotice(string message) => notifications.Publish("Apps and windows", message);
+
+    private void UpdateSystemBadge()
+    {
+        int count = notifications.Unread;
+        SystemUnread.Text = count.ToString(CultureInfo.CurrentCulture);
+        SystemUnread.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetItemStatus(SystemButton, count > 0 ? $"{count} unread" : string.Empty);
     }
 
     private void UpdateClock()
@@ -134,6 +168,9 @@ public partial class ShellWindow : Window
         Clock.Text = $"{now.ToString("ddd, MMM d", CultureInfo.CurrentCulture)}  ·  {now.ToString("t", CultureInfo.CurrentCulture)}";
         clockTimer.Interval = TimeSpan.FromMilliseconds(60_000 - now.Second * 1000 - now.Millisecond);
     }
+
+    private void OnPanelSizeChanged(object sender, SizeChangedEventArgs e) =>
+        PanelBrand.Visibility = e.NewSize.Width < 760 ? Visibility.Collapsed : Visibility.Visible;
 
     private void OnEmergencyExit() => Dispatcher.InvokeAsync(() =>
     {
@@ -362,6 +399,20 @@ public partial class ShellWindow : Window
         else ShowWindowManager();
     }
 
+    private void OpenSystemPanel(object sender, RoutedEventArgs e)
+    {
+        if (LauncherHost.Content is SystemPanel { IsVisible: true })
+        {
+            CloseOverlay();
+            return;
+        }
+
+        SetDesktopVisible(true);
+        var panel = new SystemPanel(notifications);
+        panel.Finished += CloseOverlay;
+        ShowOverlay(panel);
+    }
+
     private void OpenRecovery(object sender, RoutedEventArgs e)
     {
         if (recovery.Previous.Count == 0) return;
@@ -449,6 +500,7 @@ public partial class ShellWindow : Window
         var returnFocus = LauncherHost.Content switch
         {
             WindowManager => WindowsButton,
+            SystemPanel => SystemButton,
             ActivitiesOverview or AppLauncher { IsGrid: true } => ActivitiesButton,
             _ => AppsButton
         };

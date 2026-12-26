@@ -18,6 +18,9 @@ internal sealed class ShellPlatform : IDisposable
     private const int DisplayChangeMessage = 0x007E;
     private const int DpiChangeMessage = 0x02E0;
     private const int SettingsChangeMessage = 0x001A;
+    private const int PowerBroadcastMessage = 0x0218;
+    private const int PowerStatusChange = 0x000A;
+    private const int PowerSettingChange = 0x8013;
     private const int SetWorkArea = 0x002F;
     private const int ExtendedStyleIndex = -20;
     private const int TopmostStyle = 0x00000008;
@@ -29,8 +32,10 @@ internal sealed class ShellPlatform : IDisposable
     private const uint NoZOrder = 0x0004;
     private const uint NoActivate = 0x0010;
     private static readonly nint Bottom = new(1);
+    private static readonly Guid BatteryPercentageRemaining = new("A7AD8041-B45A-4CAE-87A3-EECBB468A9E1");
 
     private readonly HwndSource source;
+    private readonly nint batteryNotification;
     private bool disposed;
 
     internal ShellPlatform(HwndSource source)
@@ -41,6 +46,7 @@ internal sealed class ShellPlatform : IDisposable
         DwmSetWindowAttribute(source.Handle, ImmersiveDarkFrame, in enableDarkFrame, sizeof(int));
         ShortcutAvailable = RegisterHotKey(source.Handle, ExitHotKey, Alt | Control | Shift | NoRepeat, F11);
         ActivitiesShortcutAvailable = RegisterHotKey(source.Handle, ActivitiesHotKey, Alt | Control | NoRepeat, Space);
+        batteryNotification = RegisterPowerSettingNotification(source.Handle, in BatteryPercentageRemaining, 0);
     }
 
     internal bool ShortcutAvailable { get; }
@@ -48,6 +54,7 @@ internal sealed class ShellPlatform : IDisposable
     internal event Action? ExitRequested;
     internal event Action? ActivitiesRequested;
     internal event Action? DisplayChanged;
+    internal event Action? PowerChanged;
 
     internal static void ConfigureBackdrop(nint handle)
     {
@@ -134,6 +141,11 @@ internal sealed class ShellPlatform : IDisposable
         {
             DisplayChanged?.Invoke();
         }
+        else if (message == PowerBroadcastMessage && (wParam == PowerStatusChange ||
+            (wParam == PowerSettingChange && batteryNotification != 0)))
+        {
+            PowerChanged?.Invoke();
+        }
 
         return 0;
     }
@@ -151,9 +163,17 @@ internal sealed class ShellPlatform : IDisposable
             UnregisterHotKey(source.Handle, ExitHotKey);
         }
         if (ActivitiesShortcutAvailable) UnregisterHotKey(source.Handle, ActivitiesHotKey);
+        if (batteryNotification != 0) UnregisterPowerSettingNotification(batteryNotification);
 
         source.RemoveHook(HandleMessage);
     }
+
+    [DllImport("user32.dll")]
+    private static extern nint RegisterPowerSettingNotification(nint window, in Guid setting, uint flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnregisterPowerSettingNotification(nint registration);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Point

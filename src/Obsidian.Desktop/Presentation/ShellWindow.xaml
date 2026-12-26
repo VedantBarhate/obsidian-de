@@ -8,7 +8,7 @@
         FontFamily="Segoe UI" FontSize="13" Loaded="OnLoaded">
     <DockPanel KeyboardNavigation.TabNavigation="Cycle">
         <Border x:Name="TopPanel" DockPanel.Dock="Top" Height="48" Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" SizeChanged="OnPanelSizeChanged">
             <Grid Margin="16,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -16,8 +16,10 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="3" Height="14" CornerRadius="1" Margin="0,0,8,0" Background="{DynamicResource AccentBrush}" />
-                    <TextBlock Text="OBSIDIAN" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <StackPanel x:Name="PanelBrand" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="3" Height="14" CornerRadius="1" Margin="0,0,8,0" Background="{DynamicResource AccentBrush}" />
+                        <TextBlock Text="OBSIDIAN" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
                     <Button x:Name="ActivitiesButton" Content="Acti_vities" Margin="12,0,0,0" Click="OpenActivities" />
                     <Button x:Name="WindowsButton" Content="_Windows" Margin="12,0,0,0" Click="OpenWindows" />
                     <Button x:Name="RecoveryButton" Content="Recover_y" Margin="8,0,0,0" Visibility="Collapsed" Click="OpenRecovery" />
@@ -27,6 +29,13 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button x:Name="AppsButton" Content="_Apps" Margin="0,0,8,0" Click="OpenApps" />
                     <Button x:Name="DesktopButton" Content="_Desktop" Margin="0,0,8,0" Click="ToggleDesktop" />
+                    <Button x:Name="SystemButton" Margin="0,0,8,0" Click="OpenSystemPanel" AutomationProperties.Name="System">
+                        <StackPanel Orientation="Horizontal">
+                            <AccessText Text="_System" />
+                            <TextBlock x:Name="SystemUnread" Margin="6,0,0,0" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                        </StackPanel>
+                    </Button>
                     <Button x:Name="AppearanceButton" Content="_Appearance" Margin="0,0,8,0" Click="OpenAppearance" />
                     <Button Content="E_xit" Click="ExitDesktop" AutomationProperties.Name="Exit OBSIDIAN" />
                 </StackPanel>

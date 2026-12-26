@@ -15,6 +15,7 @@ public partial class AppDock : UserControl
     private ContextMenu? openMenu;
     private bool activating;
     internal event Action<RunningWindow>? ManageWindowRequested;
+    internal event Action<string>? NoticeReported;
 
     public AppDock()
     {
@@ -50,6 +51,7 @@ public partial class AppDock : UserControl
     {
         StatusText.Text = message;
         StatusPanel.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
+        if (!string.IsNullOrEmpty(message)) NoticeReported?.Invoke(message);
     }
 
     private static bool SameEntry(DockEntry first, DockEntry second) => first.Id == second.Id && first.Name == second.Name &&

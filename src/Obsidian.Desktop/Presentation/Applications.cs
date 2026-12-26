@@ -19,6 +19,7 @@ internal sealed class Applications(DesktopSession session)
     internal bool IsLoading { get; private set; }
     internal bool HasLoaded { get; private set; }
     internal event Action? CatalogChanged;
+    internal event Action<string>? PinChanged;
 
     internal Task RefreshAsync() => discovery is { IsCompleted: false } ? discovery : discovery = LoadAsync();
 
@@ -48,7 +49,12 @@ internal sealed class Applications(DesktopSession session)
 
     internal bool IsPinned(string id) => session.IsPinned(id);
 
-    internal string? TogglePin(string id, string name) => session.TogglePin(new PinnedApp(id, name)) ? null : session.Notice;
+    internal string? TogglePin(string id, string name)
+    {
+        if (!session.TogglePin(new PinnedApp(id, name))) return session.Notice;
+        PinChanged?.Invoke(session.IsPinned(id) ? $"Pinned {name} to the dock." : $"Unpinned {name} from the dock.");
+        return null;
+    }
 
     internal void UpdateWindows(IReadOnlyList<RunningWindow> current)
     {

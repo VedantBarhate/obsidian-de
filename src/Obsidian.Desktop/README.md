@@ -30,6 +30,12 @@ The dock appears on the OBSIDIAN desktop surface. Running windows are grouped by
 - The selected window gets a live preview when Windows can supply one. Minimized windows and hosted tabs stay selectable by title and icon. **App grid** opens the searchable installed-app grid with the same launch and pin actions as **Apps**. Press **Escape** from the grid to return to your Activities search. [Windows DWM thumbnails](https://learn.microsoft.com/en-us/windows/win32/dwm/thumbnail-ovw)
 - Open **All windows** and choose **New group**. Use **Assign to group** on a selected window, then choose the group in the filter to see its assigned windows. The same filter menu lets you rename or delete the current group. Groups and assignments last for the current OBSIDIAN session. Switching groups filters the overview and leaves native windows on their Windows desktops. [Windows virtual desktop API](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nn-shobjidl_core-ivirtualdesktopmanager)
 
+## Use the system panel
+
+- Open **System** on the top panel. **Quick settings** shows battery charge and power source where available, network connectivity as reported by Windows, and CPU and physical memory usage. Resource readings refresh while the panel is open. **Task Manager** opens the native tool for more detail. [Windows network connectivity](https://learn.microsoft.com/en-us/windows/win32/api/netlistmgr/nf-netlistmgr-inetworklistmanager-getconnectivity)
+- Adjust **Output volume** or use **Mute** for the default Windows playback device. Use **Sound settings** to change outputs, **Network settings** to configure Wi-Fi, and the **Bluetooth**, **Display**, and **Power settings** links for their respective Windows pages. **Lock Windows** asks for confirmation before locking the session. [Core Audio endpoint controls](https://learn.microsoft.com/en-us/windows/win32/coreaudio/endpoint-volume-controls), [Windows Settings pages](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings)
+- A number next to **System** shows unread OBSIDIAN notices. Open **Notifications** to see the current session’s dock updates, app and window errors, low battery warnings, or workspace recovery notices. Use **Clear history** to dismiss them. Use **Win+N** for Windows app notifications. Access to those notifications requires a package capability and Windows user consent. [Windows notification listener requirements](https://learn.microsoft.com/en-us/windows/apps/design/shell/tiles-and-notifications/notification-listener)
+
 ## Manage windows
 
 - Open **Windows** from the top panel or choose **Window controls** from a running app’s dock menu. Select a window to switch to it, minimize, maximize, restore, or close it. **Close window** lets the app show its own save or confirmation prompt. [Windows close requests](https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-close)
@@ -52,11 +58,15 @@ For a temporary windowed launch, exit the running session and use the command be
 
 ## Project structure
 
-- `Core` holds settings and the workspace recovery record. Updates replace each file after the new content has been written.
-- `Windows` handles native window controls and previews, desktop placement, display changes, and global shortcuts.
+- `Core` holds settings, workspace recovery, and session notifications.
+- `Windows` handles native window controls and previews, desktop placement, global shortcuts, and system status and controls.
 - `Presentation` contains the WPF windows, wallpaper loading, and shared theme resources. The feasibility prototype remains under `prototype/Obsidian.Stage0`.
 
 ## Verification
+
+### Stage 5
+
+On Windows 11, verified that the System panel reports battery and network status, samples CPU, and shows physical memory use. Tested volume and mute against the default audio endpoint and restored the original settings afterward. A stale endpoint ID was rejected, and the Sound link opened the correct Windows Settings page. Simulated a missing output, a batteryless system, and a denied audio action to verify the fallback messages. Checked the lock confirmation and cancel path, the unread badge from an actual pin operation, and clearing notification history. The Release build passed with zero warnings or errors.
 
 ### Stage 4
 

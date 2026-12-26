@@ -221,7 +221,7 @@ internal static class AppCatalog
         catch (Win32Exception error) { return $"Windows could not open the file. {error.Message}"; }
     }
 
-    private static void OpenWithShell(string target)
+    internal static void OpenWithShell(string target)
     {
         using var process = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
     }
