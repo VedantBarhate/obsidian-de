@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
@@ -11,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Obsidian.Desktop.Core;
 using Obsidian.Desktop.Windows;
+using AutomationProperties = System.Windows.Automation.AutomationProperties;
 
 namespace Obsidian.Desktop.Presentation;
 
@@ -35,6 +35,7 @@ public partial class ShellWindow : Window
     private bool placementFailed;
     private bool desktopVisible = true;
     private bool lowBattery;
+    private string? lastFolder;
 
     internal ShellWindow(DesktopSession session, WorkspaceRecovery recovery)
     {
@@ -67,6 +68,7 @@ public partial class ShellWindow : Window
     protected override void OnStateChanged(EventArgs e)
     {
         base.OnStateChanged(e);
+        if (loaded) RefreshWidgets();
         if (loaded && WindowState == WindowState.Normal)
         {
             QueueDesktopPlacement();
@@ -97,7 +99,7 @@ public partial class ShellWindow : Window
         notifications.Changed -= UpdateSystemBadge;
         apps.CatalogChanged -= Dock.Refresh;
         apps.PinChanged -= OnPinChanged;
-        Workspace.Changed -= RefreshWindowSnapshot;
+        Workspace.Changed -= OnWorkspaceChanged;
         Dock.ManageWindowRequested -= ShowWindowManager;
         Dock.NoticeReported -= OnDockNotice;
         Application.Current.Activated -= OnApplicationActivated;
@@ -118,7 +120,7 @@ public partial class ShellWindow : Window
         notifications.Changed += UpdateSystemBadge;
         apps.CatalogChanged += Dock.Refresh;
         apps.PinChanged += OnPinChanged;
-        Workspace.Changed += RefreshWindowSnapshot;
+        Workspace.Changed += OnWorkspaceChanged;
         Dock.ManageWindowRequested += ShowWindowManager;
         Dock.NoticeReported += OnDockNotice;
         Application.Current.Activated += OnApplicationActivated;
@@ -128,6 +130,7 @@ public partial class ShellWindow : Window
         UpdateClock();
         clockTimer.Start();
         ApplyLayout();
+        ApplyWidgetLayout();
         windowTracker.Refresh();
         workspaceTimer.Tick += (_, _) =>
         {
@@ -166,11 +169,12 @@ public partial class ShellWindow : Window
     {
         var now = DateTime.Now;
         Clock.Text = $"{now.ToString("ddd, MMM d", CultureInfo.CurrentCulture)}  ·  {now.ToString("t", CultureInfo.CurrentCulture)}";
+        Widgets.UpdateDate(now);
         clockTimer.Interval = TimeSpan.FromMilliseconds(60_000 - now.Second * 1000 - now.Millisecond);
     }
 
     private void OnPanelSizeChanged(object sender, SizeChangedEventArgs e) =>
-        PanelBrand.Visibility = e.NewSize.Width < 760 ? Visibility.Collapsed : Visibility.Visible;
+        PanelBrand.Visibility = e.NewSize.Width < 810 ? Visibility.Collapsed : Visibility.Visible;
 
     private void OnEmergencyExit() => Dispatcher.InvokeAsync(() =>
     {
@@ -194,7 +198,29 @@ public partial class ShellWindow : Window
             ApplyLayout();
         }
 
+        ApplyWidgetLayout();
         Dock.Refresh();
+    }
+
+    private void ApplyWidgetLayout()
+    {
+        Dock.HorizontalAlignment = session.Settings.DockPosition switch
+        {
+            DockPosition.Left => HorizontalAlignment.Left,
+            DockPosition.Right => HorizontalAlignment.Right,
+            _ => HorizontalAlignment.Center
+        };
+        Widgets.HorizontalAlignment = session.Settings.WidgetSide == WidgetSide.Left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        RefreshWidgets();
+    }
+
+    private void RefreshWidgets() => Widgets.Configure(session.Widgets, !closing && WindowState != WindowState.Minimized &&
+        LauncherHost.Content is null && Workspace.Visibility != Visibility.Visible);
+
+    private void OnWorkspaceChanged()
+    {
+        RefreshWidgets();
+        RefreshWindowSnapshot();
     }
 
     private void OnApplicationActivated(object? sender, EventArgs e)
@@ -302,6 +328,7 @@ public partial class ShellWindow : Window
         TopPanel.Margin = new Thickness(left, top, right, 0);
         Dock.Margin = new Thickness(16 + left, 0, 16 + right, 20 + bottom);
         WorkspaceLayer.Margin = new Thickness(16 + left, 8, 16 + right, 8);
+        Widgets.Margin = WorkspaceLayer.Margin;
         LauncherHost.Margin = new Thickness(left, 0, right, bottom);
     }
 
@@ -339,6 +366,21 @@ public partial class ShellWindow : Window
         appearance.UpdateSessionStatus(placementFailed, platform?.ShortcutAvailable == true);
         appearance.Closed += (_, _) => appearance = null;
         appearance.ShowDialog();
+    }
+
+    private void OpenFiles(object sender, RoutedEventArgs e)
+    {
+        if (LauncherHost.Content is FilesPanel { IsVisible: true })
+        {
+            CloseOverlay();
+            return;
+        }
+
+        SetDesktopVisible(true);
+        var files = new FilesPanel(lastFolder);
+        files.FolderChanged += folder => lastFolder = folder;
+        files.Finished += CloseOverlay;
+        ShowOverlay(files);
     }
 
     private void ExitDesktop(object sender, RoutedEventArgs e) => Close();
@@ -493,6 +535,7 @@ public partial class ShellWindow : Window
         WorkspaceLayer.Visibility = Visibility.Hidden;
         LauncherLayer.Visibility = Visibility.Visible;
         LauncherHost.Content = content;
+        RefreshWidgets();
     }
 
     private void CloseOverlay()
@@ -501,12 +544,14 @@ public partial class ShellWindow : Window
         {
             WindowManager => WindowsButton,
             SystemPanel => SystemButton,
+            FilesPanel => FilesButton,
             ActivitiesOverview or AppLauncher { IsGrid: true } => ActivitiesButton,
             _ => AppsButton
         };
         LauncherHost.Content = null;
         LauncherLayer.Visibility = Visibility.Collapsed;
         WorkspaceLayer.Visibility = Visibility.Visible;
+        RefreshWidgets();
         if (!closing) returnFocus.Focus();
     }
 

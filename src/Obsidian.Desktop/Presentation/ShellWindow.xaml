@@ -21,6 +21,7 @@
                         <TextBlock Text="OBSIDIAN" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </StackPanel>
                     <Button x:Name="ActivitiesButton" Content="Acti_vities" Margin="12,0,0,0" Click="OpenActivities" />
+                    <Button x:Name="FilesButton" Content="_Files" Margin="8,0,0,0" Click="OpenFiles" />
                     <Button x:Name="WindowsButton" Content="_Windows" Margin="12,0,0,0" Click="OpenWindows" />
                     <Button x:Name="RecoveryButton" Content="Recover_y" Margin="8,0,0,0" Visibility="Collapsed" Click="OpenRecovery" />
                 </StackPanel>
@@ -49,6 +50,7 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
+                <local:DesktopWidgets x:Name="Widgets" HorizontalAlignment="Right" />
                 <Grid x:Name="WorkspaceLayer">
                     <local:HostedWorkspace x:Name="Workspace" />
                 </Grid>

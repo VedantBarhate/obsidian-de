@@ -46,12 +46,13 @@ internal sealed class DesktopSession : INotifyPropertyChanged
             }
         }
 
-        ApplyAccent();
+        RestoreAccent();
     }
 
     internal DesktopSettings Settings { get; private set; }
     internal DesktopMode Mode => forceWindowed ? DesktopMode.Windowed : Settings.Mode;
     internal IReadOnlyList<PinnedApp> Pins => Settings.PinnedApps ?? [];
+    internal WidgetSettings Widgets => Settings.Widgets ?? WidgetSettings.Default;
     internal string? Notice { get; private set; }
     public ImageSource? Wallpaper { get; private set; }
 
@@ -60,7 +61,27 @@ internal sealed class DesktopSession : INotifyPropertyChanged
 
     internal void SetMode(DesktopMode mode) => Save(Settings with { Mode = mode }, Wallpaper, setMode: true);
 
-    internal void SetAccent(AccentPreset preset) => Save(Settings with { Accent = preset }, Wallpaper);
+    internal void SetAccent(AccentPreset preset) => Save(Settings with { Accent = preset, CustomAccent = null }, Wallpaper);
+
+    internal bool SetCustomAccent(int rgb) => Save(Settings with { CustomAccent = AccentColor.Format(rgb) }, Wallpaper);
+
+    internal void SetWidgets(WidgetSettings widgets) => Save(Settings with { Widgets = widgets }, Wallpaper);
+    internal void SetWidgetSide(WidgetSide side) => Save(Settings with { WidgetSide = side }, Wallpaper);
+    internal void SetDockPosition(DockPosition position) => Save(Settings with { DockPosition = position }, Wallpaper);
+
+    internal int PreviewAccent(int rgb)
+    {
+        var surface = ((SolidColorBrush)Application.Current.FindResource("RaisedBrush")).Color;
+        int accessible = AccentColor.ReadableOnDark(rgb, (surface.R << 16) | (surface.G << 8) | surface.B);
+        Application.Current.Resources["AccentBrush"] = MakeAccentBrush(accessible);
+        return accessible;
+    }
+
+    internal void RestoreAccent()
+    {
+        if (AccentColor.TryParse(Settings.CustomAccent, out int rgb)) PreviewAccent(rgb);
+        else Application.Current.Resources["AccentBrush"] = Accents.Single(option => option.Preset == Settings.Accent).Swatch;
+    }
 
     internal bool TogglePin(PinnedApp app)
     {
@@ -102,7 +123,7 @@ internal sealed class DesktopSession : INotifyPropertyChanged
             return false;
         }
 
-        bool accentChanged = Settings.Accent != next.Accent;
+        bool accentChanged = Settings.Accent != next.Accent || Settings.CustomAccent != next.CustomAccent;
         Settings = next;
         Notice = null;
         if (setMode)
@@ -112,7 +133,7 @@ internal sealed class DesktopSession : INotifyPropertyChanged
 
         if (accentChanged)
         {
-            ApplyAccent();
+            RestoreAccent();
         }
 
         if (Wallpaper != image)
@@ -125,16 +146,13 @@ internal sealed class DesktopSession : INotifyPropertyChanged
         return true;
     }
 
-    private void ApplyAccent()
-    {
-        Application.Current.Resources["AccentBrush"] = Accents.Single(option => option.Preset == Settings.Accent).Swatch;
-    }
+    private static AccentOption Accent(AccentPreset preset, string name, int rgb) => new(preset, name, MakeAccentBrush(rgb));
 
-    private static AccentOption Accent(AccentPreset preset, string name, int rgb)
+    private static SolidColorBrush MakeAccentBrush(int rgb)
     {
         var brush = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
         brush.Freeze();
-        return new AccentOption(preset, name, brush);
+        return brush;
     }
 
     private static bool TryReadWallpaper(string path, out ImageSource? image)

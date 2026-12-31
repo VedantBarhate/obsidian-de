@@ -5,6 +5,36 @@
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
         Background="{StaticResource BackgroundBrush}" Foreground="{StaticResource TextBrush}"
         FontFamily="Segoe UI" FontSize="13">
+    <Window.Resources>
+        <Style x:Key="WidgetToggle" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <Border x:Name="Box" Width="18" Height="18" CornerRadius="4" BorderThickness="1" Margin="0,0,8,0"
+                                    Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}">
+                                <TextBlock x:Name="Tick" Text="✓" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                            </Border>
+                            <ContentPresenter RecognizesAccessKey="True" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{StaticResource RaisedBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
         <DockPanel KeyboardNavigation.TabNavigation="Cycle">
             <Border DockPanel.Dock="Top" Background="{StaticResource SurfaceBrush}"
@@ -15,46 +45,92 @@
                                MouseLeftButtonDown="DragTitle" />
                 </DockPanel>
             </Border>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="20,10,20,0">
+                <Button x:Name="ThemeTab" Content="_Theme" Click="OpenTheme" Margin="0,0,8,0" />
+                <Button x:Name="LayoutTab" Content="_Layout and widgets" Click="OpenWidgetLayout" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Margin="20,0,20,14">
+                <TextBlock x:Name="SettingsNotice" Margin="3,5,0,0" Foreground="{StaticResource TextBrush}"
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="SessionStatus" Margin="3,6,0,0" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+            </StackPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="20,16,20,20">
-                    <Label x:Name="ModeLabel" Content="Desktop mode" Padding="3,0,0,5" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextBrush}" Target="{Binding ElementName=ModeList}" />
-                    <ListBox x:Name="ModeList" SelectedValuePath="Mode" DisplayMemberPath="Name"
-                             Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource ChoiceItem}"
-                             AutomationProperties.LabeledBy="{Binding ElementName=ModeLabel}" SelectionChanged="OnModeChanged">
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                    </ListBox>
+                <Grid Margin="20,16,20,12">
+                    <StackPanel x:Name="ThemeView">
+                        <Label x:Name="ModeLabel" Content="Desktop mode" Padding="3,0,0,5" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextBrush}" Target="{Binding ElementName=ModeList}" />
+                        <ListBox x:Name="ModeList" SelectedValuePath="Mode" DisplayMemberPath="Name"
+                                 Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource ChoiceItem}"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=ModeLabel}" SelectionChanged="OnModeChanged">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                        </ListBox>
 
-                    <Label x:Name="AccentLabel" Content="Accent colour" Margin="0,17,0,0" Padding="3,0,0,5" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextBrush}" Target="{Binding ElementName=AccentList}" />
-                    <ListBox x:Name="AccentList" SelectedValuePath="Preset" Background="Transparent" BorderThickness="0"
-                             ItemContainerStyle="{StaticResource ChoiceItem}" AutomationProperties.LabeledBy="{Binding ElementName=AccentLabel}"
-                             SelectionChanged="OnAccentChanged">
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal">
-                                    <Border Width="12" Height="12" CornerRadius="3" Margin="0,0,8,0" Background="{Binding Swatch}" />
-                                    <TextBlock Text="{Binding Name}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                        <Label x:Name="AccentLabel" Content="Accent colour" Margin="0,17,0,0" Padding="3,0,0,5" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextBrush}" Target="{Binding ElementName=AccentList}" />
+                        <ListBox x:Name="AccentList" SelectedValuePath="Preset" Background="Transparent" BorderThickness="0"
+                                 ItemContainerStyle="{StaticResource ChoiceItem}" AutomationProperties.LabeledBy="{Binding ElementName=AccentLabel}"
+                                 SelectionChanged="OnAccentChanged">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="12" Height="12" CornerRadius="3" Margin="0,0,8,0" Background="{Binding Swatch}" />
+                                        <TextBlock Text="{Binding Name}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
 
-                    <TextBlock Text="Wallpaper" FontWeight="SemiBold" Margin="3,17,0,8" />
-                    <TextBlock x:Name="WallpaperName" Margin="3,0,0,8" Foreground="{StaticResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
-                    <StackPanel Orientation="Horizontal" Margin="3,0,0,0">
-                        <Button Content="Choose _image" Margin="0,0,8,0" Click="ChooseWallpaper" />
-                        <Button x:Name="ResetWallpaper" Content="Use de_fault" Click="ClearWallpaper" />
+                        <Label Content="_Custom accent" Target="{Binding ElementName=CustomHex}" Padding="3,12,0,5"
+                               FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                        <WrapPanel>
+                            <TextBox x:Name="CustomHex" Width="116" MaxLength="12" Padding="9,5" Margin="0,0,8,0"
+                                     Background="{StaticResource SurfaceBrush}" Foreground="{StaticResource TextBrush}"
+                                     CaretBrush="{StaticResource TextBrush}" BorderBrush="{StaticResource BorderBrush}"
+                                     AutomationProperties.Name="Custom accent hex colour" TextChanged="OnCustomChanged" />
+                            <Button x:Name="ApplyCustomButton" Content="_Apply colour" Click="ApplyCustom" Margin="0,0,8,0" />
+                            <Button x:Name="DiscardPreviewButton" Content="_Discard preview" Click="DiscardPreview" />
+                        </WrapPanel>
+                        <DockPanel Margin="3,7,0,0">
+                            <Border Width="12" Height="12" CornerRadius="3" Margin="0,0,8,0" VerticalAlignment="Center"
+                                    Background="{DynamicResource AccentBrush}" />
+                            <TextBlock x:Name="AccentHint" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite" />
+                        </DockPanel>
+
+                        <TextBlock Text="Wallpaper" FontWeight="SemiBold" Margin="3,17,0,8" />
+                        <TextBlock x:Name="WallpaperName" Margin="3,0,0,8" Foreground="{StaticResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" Margin="3,0,0,0">
+                            <Button Content="Choose _image" Margin="0,0,8,0" Click="ChooseWallpaper" />
+                            <Button x:Name="ResetWallpaper" Content="Use de_fault" Click="ClearWallpaper" />
+                        </StackPanel>
                     </StackPanel>
-                    <TextBlock x:Name="SettingsNotice" Margin="3,12,0,0" Foreground="{StaticResource TextBrush}"
-                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-                    <TextBlock x:Name="SessionStatus" Margin="3,8,0,0" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
-                </StackPanel>
+                    <StackPanel x:Name="LayoutView" Visibility="Collapsed">
+                        <Label Content="_Dock alignment" Target="{Binding ElementName=DockPositions}" Padding="3,0,0,5"
+                               FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                        <ListBox x:Name="DockPositions" AutomationProperties.Name="Dock alignment" SelectionChanged="OnDockPositionChanged"
+                                 Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource ChoiceItem}">
+                            <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        </ListBox>
+                        <Label Content="Widget _side" Target="{Binding ElementName=WidgetSides}" Padding="3,12,0,5"
+                               FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                        <ListBox x:Name="WidgetSides" AutomationProperties.Name="Widget side" SelectionChanged="OnWidgetSideChanged"
+                                 Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource ChoiceItem}">
+                            <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        </ListBox>
+                        <TextBlock Text="Desktop widgets" Margin="3,14,0,8" FontWeight="SemiBold" />
+                        <CheckBox x:Name="ClockWidgetToggle" Content="_Clock" Style="{StaticResource WidgetToggle}"
+                                  Checked="OnWidgetsChanged" Unchecked="OnWidgetsChanged" />
+                        <CheckBox x:Name="CalendarWidgetToggle" Content="Calend_ar" Style="{StaticResource WidgetToggle}"
+                                  Checked="OnWidgetsChanged" Unchecked="OnWidgetsChanged" />
+                        <CheckBox x:Name="ResourceWidgetToggle" Content="_Resources" Style="{StaticResource WidgetToggle}"
+                                  Checked="OnWidgetsChanged" Unchecked="OnWidgetsChanged" />
+                    </StackPanel>
+                </Grid>
             </ScrollViewer>
         </DockPanel>
     </Border>

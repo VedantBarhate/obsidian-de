@@ -1,0 +1,66 @@
+<UserControl x:Class="Obsidian.Desktop.Presentation.DesktopWidgets"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.Name="Desktop widgets" MaxWidth="242" VerticalAlignment="Top"
+             Visibility="Collapsed" Loaded="OnLoaded" Unloaded="OnUnloaded" IsVisibleChanged="OnVisibilityChanged">
+    <UserControl.Resources>
+        <Style x:Key="WidgetCard" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style x:Key="WidgetSecondary" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                  Focusable="False" PanningMode="VerticalOnly">
+        <StackPanel>
+            <Border x:Name="ClockCard" Style="{StaticResource WidgetCard}" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock x:Name="WidgetTime" FontWeight="SemiBold" FontSize="25" />
+                    <TextBlock x:Name="WidgetDate" Style="{StaticResource WidgetSecondary}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+            <Border x:Name="CalendarCard" Style="{StaticResource WidgetCard}" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock x:Name="CalendarMonth" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <ItemsControl x:Name="CalendarDays" AutomationProperties.Name="Calendar widget">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="Cell" Height="21" MinWidth="23" Margin="1" BorderThickness="1" CornerRadius="4">
+                                    <TextBlock x:Name="Day" Text="{Binding Label}" FontSize="11"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Header}" Value="True">
+                                        <Setter TargetName="Day" Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Today}" Value="True">
+                                        <Setter TargetName="Cell" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        <Setter TargetName="Day" Property="FontWeight" Value="SemiBold" />
+                                        <Setter TargetName="Day" Property="AutomationProperties.HelpText" Value="Today" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <Border x:Name="ResourceCard" Style="{StaticResource WidgetCard}" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Resources" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <TextBlock x:Name="WidgetCpu" Style="{StaticResource WidgetSecondary}" />
+                    <TextBlock x:Name="WidgetMemory" Style="{StaticResource WidgetSecondary}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

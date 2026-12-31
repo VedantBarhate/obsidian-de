@@ -11,9 +11,16 @@ dotnet build .\src\Obsidian.Desktop\Obsidian.Desktop.csproj -c Release
 
 - Open **Appearance** from the clock panel. **Work area** is the default and leaves space for the Windows taskbar. **Fullscreen** covers the primary display with the backdrop and keeps OBSIDIAN controls inside the Windows work area, so they remain usable if the taskbar appears. **Windowed** puts the panel and wallpaper in a resizable OBSIDIAN window.
 - In Work area and Fullscreen modes, OBSIDIAN opens with the wallpaper visible. The desktop surface stays expanded when a native app takes focus, so the wallpaper is visible around its window. Use **Hide desktop** to collapse OBSIDIAN to the panel and **Show desktop** to expand it again. **Appearance** opens over the desktop so you can see wallpaper changes as you make them.
-- Choose one of eight accent presets to update selections and keyboard focus throughout OBSIDIAN. Choose a PNG, JPEG, or BMP wallpaper, or select **Use default** for the built-in graphite gradient. Preferences save to `%LOCALAPPDATA%\Obsidian\settings.json`. OBSIDIAN reads a custom wallpaper from its original path and uses the gradient if the image becomes unavailable.
+- Choose an accent preset or enter a six-digit hex colour in **Appearance → Theme**. Custom colours preview on the desktop as you type. Select **Apply colour** to save it. Dark colours are lightened in the shell when needed for readable focus and text. [Contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+- Choose a PNG, JPEG, or BMP wallpaper, or select **Use default** for the built-in graphite gradient. Preferences save to `%LOCALAPPDATA%\Obsidian\settings.json`. OBSIDIAN reads a custom wallpaper from its original path and uses the gradient if the image becomes unavailable.
+- Open **Appearance → Layout and widgets** to align the dock left, centre, or right, place widgets on either side, and enable the clock, current-month calendar, or CPU and memory card individually. The resource card samples while it is visible on the desktop. Choices persist across restarts.
 - Select **Exit** or press **Ctrl+Alt+Shift+F11** to close OBSIDIAN. If the shortcut is already in use, **Appearance** shows its status. Launching OBSIDIAN again while it is running leaves the existing desktop session in place.
 - Use the OBSIDIAN taskbar button to return to its desktop. The panel and active desktop view use ordinary window ordering, and the passive backdrop stays non-activating. [Windows window positioning](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos)
+
+## Browse files
+
+- Open **Files** on the top panel to browse inside OBSIDIAN. Use **Places** to open This PC, Home folder, Desktop, Documents, Downloads, or Pictures. Choose a folder with the Windows picker, or type a full folder path and select **Go**. Use **Back**, **Forward**, and **Up** to navigate. The panel remembers the last folder during the session. [Windows known folders](https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid)
+- The folder view uses Windows Explorer list controls, context menus, and default file associations. **Open file** uses the Windows picker. **Open in Explorer** opens the current location for the full Explorer interface, including indexed search. [Explorer Browser API](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nn-shobjidl_core-iexplorerbrowser)
 
 ## Launch and switch apps
 
@@ -63,6 +70,10 @@ For a temporary windowed launch, exit the running session and use the command be
 - `Presentation` contains the WPF windows, wallpaper loading, and shared theme resources. The feasibility prototype remains under `prototype/Obsidian.Stage0`.
 
 ## Verification
+
+### Stage 6
+
+On Windows 11, browsed disposable folders inside OBSIDIAN, navigated back, forward, and up, opened a file association, and renamed a test file using the native view. Verified that Windows refused to rename a locked file, denied browsing an access-restricted folder, and reported a missing folder. Reopening **Files** returned to the last successful location. Tested custom accent validation, live contrast adjustment and discarding a preview, dock and widget placement, independent widget toggles, and persistence across restart. Older settings loaded with the new widgets off. The Release build passed with zero warnings or errors.
 
 ### Stage 5
 
