@@ -6,11 +6,13 @@ OBSIDIAN is a native desktop environment in development for Windows 11 x64. It r
 
 The [desktop app](src/Obsidian.Desktop/README.md) includes a wallpaper, configurable widgets, an app launcher, a dock, and a **Windows** panel. **Files** hosts the native Windows folder view. **Activities** brings together open windows, live previews, named window groups, and the app grid. **System** shows battery, network, audio, resource usage, and OBSIDIAN notifications. The experimental in-app workspace hosts Notepad and File Explorer in tabs inside OBSIDIAN.
 
-Build and run from PowerShell at the repository root with the .NET 9 SDK and Windows Desktop runtime installed.
+The Windows x64 installer bundles the .NET Desktop runtime. See the [installation guide](packaging/README.md) for install, upgrade, uninstall, and release build instructions.
+
+To build and run from source, use the .NET 10 SDK in PowerShell at the repository root.
 
 ```powershell
 dotnet build .\src\Obsidian.Desktop\Obsidian.Desktop.csproj -c Release
-& .\src\Obsidian.Desktop\bin\Release\net9.0-windows\Obsidian.exe
+& .\src\Obsidian.Desktop\bin\Release\net10.0-windows\Obsidian.exe
 ```
 
 ## Project documents

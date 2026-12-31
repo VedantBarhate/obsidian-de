@@ -1,10 +1,10 @@
 # OBSIDIAN desktop app
 
-Build and run OBSIDIAN from the repository root on Windows 11 x64 using the .NET 9 SDK and Windows Desktop runtime. If an integrated terminal injects incompatible MSBuild tasks, run the same commands from standalone PowerShell.
+Build and run OBSIDIAN from the repository root on Windows 11 x64 using the .NET 10 SDK. For a standalone installation, see the [Windows installer guide](../../packaging/README.md).
 
 ```powershell
 dotnet build .\src\Obsidian.Desktop\Obsidian.Desktop.csproj -c Release
-& .\src\Obsidian.Desktop\bin\Release\net9.0-windows\Obsidian.exe
+& .\src\Obsidian.Desktop\bin\Release\net10.0-windows\Obsidian.exe
 ```
 
 ## Use the desktop
@@ -60,7 +60,7 @@ Native hosting is experimental. Some app dialogs use their own Windows windows. 
 For a temporary windowed launch, exit the running session and use the command below. The startup override leaves your saved desktop mode in place until you select a different mode in **Appearance**.
 
 ```powershell
-& .\src\Obsidian.Desktop\bin\Release\net9.0-windows\Obsidian.exe --windowed
+& .\src\Obsidian.Desktop\bin\Release\net10.0-windows\Obsidian.exe --windowed
 ```
 
 ## Project structure

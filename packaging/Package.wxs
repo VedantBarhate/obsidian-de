@@ -1,0 +1,27 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="OBSIDIAN" Manufacturer="OBSIDIAN" Version="$(var.ReleaseVersion)"
+           ProductCode="$(var.ProductCode)" UpgradeCode="33ABC668-616A-4C31-A939-3C00F50E7E8B"
+           Scope="perUser" InstallerVersion="500">
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of OBSIDIAN is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="low" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="ReadInstallFolder" Root="HKCU" Key="Software\Obsidian Desktop\Installer"
+                      Name="InstallFolder" Type="raw" Bitness="always64" />
+    </Property>
+    <!-- MSI's version properties can report compatibility values. Read the actual Windows build. -->
+    <Property Id="OBSIDIAN_OS_BUILD">
+      <RegistrySearch Id="ReadWindowsBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+                      Name="CurrentBuildNumber" Type="raw" Bitness="always64" />
+    </Property>
+    <Launch Condition="Installed OR (VersionNT64 AND MsiNTProductType = 1 AND OBSIDIAN_OS_BUILD &gt;= 22000)"
+            Message="OBSIDIAN requires Windows 11 x64." />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="Obsidian Desktop" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <Feature Id="Desktop" Title="OBSIDIAN" Level="1">
+      <ComponentGroupRef Id="DesktopFiles" />
+    </Feature>
+  </Package>
+</Wix>
